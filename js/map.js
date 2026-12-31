@@ -6,12 +6,26 @@ const ml = window.maplibregl;
 const protocol = new window.pmtiles.Protocol();
 ml.addProtocol('pmtiles', protocol.tile);
 
-const C = { w2: '#B7CDE4', w3: '#7FA6CE', w4: '#3F76B0', w5: '#123F70', ink: '#111827', outlet: '#D9772B', grey: '#6B7280' };
+const C = { w2: '#B7CDE4', w3: '#7FA6CE', w4: '#3F76B0', w5: '#123F70', ink: '#111827', outlet: '#D9772B', grey: '#6B7280', bund: '#8F3212' };
 const NONE = ['==', ['get', 'lake_id'], '__none__'];
 const NONE_L = ['==', ['get', 'lake'], '__none__'];
 
 let vectorIds = [], rasterIds = [], labelAnchor, font = LABEL_FONT, base = 'light';
 let is3D = false;
+// the tapped lake's flow path: light dashes that slide downstream; people who ask for less motion get still arrows
+const STILL = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0],
+              [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
+let flowTimer = null, flowStep = 0;
+function flow(map, on) {
+  if (STILL) return;
+  clearInterval(flowTimer); flowTimer = null;
+  if (on) flowTimer = setInterval(() => {
+    if (document.hidden || !map.getLayer('path-flow')) return;
+    flowStep = (flowStep + 1) % DASH.length;
+    map.setPaintProperty('path-flow', 'line-dasharray', DASH[flowStep]);
+  }, 90);
+}
 
 const tryLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 
@@ -27,6 +41,9 @@ function buildStyle(vec) {
   const sources = {}, under = [], labels = [], rasters = [];
   if (vec) {
     Object.assign(sources, vec.sources);
+    // the base map's own lakes and streams (OpenStreetMap) are another drawing of the same water and show beside
+    // ours as a shifted edge: leave them out, keep their name labels
+    vec.layers = vec.layers.filter((l) => l.type === 'symbol' || !['water', 'waterway'].includes(l['source-layer']));
     const cut = vec.layers.findIndex((l) => l.type === 'symbol');
     under.push(...(cut < 0 ? vec.layers : vec.layers.slice(0, cut)));
     labels.push(...(cut < 0 ? [] : vec.layers.slice(cut)));
@@ -48,7 +65,7 @@ function buildStyle(vec) {
   sources.dem = { type: 'raster-dem', tiles: TERRAIN.tiles, encoding: TERRAIN.encoding, tileSize: 256, maxzoom: TERRAIN.maxzoom,
                   attribution: 'Terrain: Mapzen, AWS Open Data' };
   sources.lk = { type: 'vector', url: `pmtiles://${DATA_URL}/lakes.pmtiles`,
-                 attribution: 'Lakes: FABDEM derivation, TGRAC · Hyderabad Urban Observatory' };
+                 attribution: 'Lakes: HMDA FTL sheets, Government of Telangana list (OpenCity) · Flow: Google GEM-15 · Hyderabad Urban Observatory' };
   const hillshade = { id: 'hillshade', type: 'hillshade', source: 'dem',
     paint: { 'hillshade-shadow-color': '#4B5563', 'hillshade-highlight-color': '#FFFFFF', 'hillshade-accent-color': '#6B7280', 'hillshade-exaggeration': 0.3 } };
   return {
@@ -107,10 +124,12 @@ function addLayers(map, boundary, overlays) {
   // catchments: all outlines (off by default), upstream catchments, the selected one
   add({ id: 'catch-all', type: 'line', source: 'lk', 'source-layer': 'catchments', layout: { visibility: 'none' },
     paint: { 'line-color': C.grey, 'line-width': 0.6, 'line-opacity': 0.5 } });
+  // the catchments of the lakes upstream lie inside the selected one: no fill (stacked fills turn into dark patches),
+  // and their outlines only when zoomed in
   add({ id: 'catch-up-fill', type: 'fill', source: 'lk', 'source-layer': 'catchments', filter: NONE,
-    paint: { 'fill-color': C.w3, 'fill-opacity': 0.12 } });
-  add({ id: 'catch-up-line', type: 'line', source: 'lk', 'source-layer': 'catchments', filter: NONE,
-    paint: { 'line-color': C.w3, 'line-width': 0.8, 'line-dasharray': [3, 2] } });
+    paint: { 'fill-color': C.w3, 'fill-opacity': 0 } });
+  add({ id: 'catch-up-line', type: 'line', source: 'lk', 'source-layer': 'catchments', filter: NONE, minzoom: 13,
+    paint: { 'line-color': C.w3, 'line-width': 0.7, 'line-dasharray': [3, 2] } });
   add({ id: 'catch-sel-fill', type: 'fill', source: 'lk', 'source-layer': 'catchments', filter: NONE,
     paint: { 'fill-color': '#185FA5', 'fill-opacity': 0.10 } });
   add({ id: 'catch-sel-line', type: 'line', source: 'lk', 'source-layer': 'catchments', filter: NONE,
@@ -125,22 +144,28 @@ function addLayers(map, boundary, overlays) {
 
   // rivers and lakes
   add({ id: 'rivers', type: 'fill', source: 'lk', 'source-layer': 'rivers', paint: { 'fill-color': C.w5, 'fill-opacity': 0.75 } });
-  add({ id: 'lakes', type: 'fill', source: 'lk', 'source-layer': 'lakes', paint: { 'fill-color': C.w4, 'fill-opacity': 0.7 } });
-  add({ id: 'lakes-line', type: 'line', source: 'lk', 'source-layer': 'lakes', paint: { 'line-color': C.w5, 'line-width': 0.5, 'line-opacity': 0.6 } });
+  add({ id: 'lakes', type: 'fill', source: 'lk', 'source-layer': 'lakes', paint: { 'fill-color': C.w4, 'fill-opacity': 0.9 } });
+  add({ id: 'lakes-line', type: 'line', source: 'lk', 'source-layer': 'lakes', paint: { 'line-color': C.w5, 'line-width': 0.8, 'line-opacity': 0.9 } });
   add({ id: 'lakes-hover', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.ink, 'line-width': 1.5 } });
 
   // the network: paths leaving each upstream lake, and the chain down to the river
   const lw = ['interpolate', ['linear'], ['zoom'], 9, 1.6, 13, 3, 16, 4.5];
   add({ id: 'path-up', type: 'line', source: 'lk', 'source-layer': 'paths', filter: NONE_L, layout: { 'line-cap': 'round', 'line-join': 'round' },
-    paint: { 'line-color': C.w3, 'line-width': lw } });
+    paint: { 'line-color': C.w3, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 13, 1.6, 16, 3] } });
   add({ id: 'path-down', type: 'line', source: 'lk', 'source-layer': 'paths', filter: NONE_L, layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': C.w5, 'line-width': lw } });
-  add({ id: 'path-arrows', type: 'symbol', source: 'lk', 'source-layer': 'paths', filter: NONE_L,
+  if (STILL) add({ id: 'path-arrows', type: 'symbol', source: 'lk', 'source-layer': 'paths', filter: NONE_L,
     layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'lk-arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.7, 15, 1],
               'icon-allow-overlap': true, 'icon-rotation-alignment': 'map' } });
-  add({ id: 'lakes-up', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.w3, 'line-width': 2.5 } });
+  else add({ id: 'path-flow', type: 'line', source: 'lk', 'source-layer': 'paths', filter: NONE_L, layout: { 'line-join': 'round' },
+    paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.9, 'line-dasharray': DASH[0],
+             'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 13, 1.4, 16, 2] } });
+  add({ id: 'lakes-up', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.w5, 'line-width': 0.8 } });
   add({ id: 'lakes-down', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.w5, 'line-width': 2.5 } });
   add({ id: 'lake-sel', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.ink, 'line-width': 2.5 } });
+  // the bund (the built bank that holds the water), for lakes that have an FTL sheet; above the outlines so it shows on a selected lake
+  add({ id: 'bunds', type: 'line', source: 'lk', 'source-layer': 'bunds', minzoom: 11.5, layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': C.bund, 'line-width': ['interpolate', ['linear'], ['zoom'], 11.5, 1, 14, 2.5, 17, 4.5] } });
 
   add({ id: 'boundary', type: 'line', source: 'boundary', paint: { 'line-color': C.ink, 'line-width': 1.2, 'line-dasharray': [4, 2], 'line-opacity': 0.7 } });
 
@@ -169,21 +194,30 @@ export function highlight(map, n) {
   map.setFilter('lake-sel', ['==', ['get', 'lake_id'], n.id]);
   map.setFilter('catch-sel-fill', ['==', ['get', 'lake_id'], n.id]);
   map.setFilter('catch-sel-line', ['==', ['get', 'lake_id'], n.id]);
-  map.setFilter('catch-up-fill', inList('lake_id', n.up));
-  map.setFilter('catch-up-line', inList('lake_id', n.up));
   map.setFilter('streams-sel', inList('lake', [n.id, ...n.up]));
-  map.setFilter('lakes-up', inList('lake_id', n.up));
   map.setFilter('lakes-down', inList('lake_id', n.down));
   map.setFilter('path-up', n.up.length ? ['in', ['get', 'lake'], ['literal', n.up]] : NONE_L);
   map.setFilter('path-down', ['in', ['get', 'lake'], ['literal', [n.id, ...n.down]]]);
-  map.setFilter('path-arrows', ['in', ['get', 'lake'], ['literal', [n.id, ...n.down, ...n.up]]]);
+  // arrows or moving dashes only on the way down to the river; lakes outside this network are hidden, and the
+  // upstream lakes keep their plain look (no extra outlines, no catchment of their own)
+  map.setFilter(STILL ? 'path-arrows' : 'path-flow', ['in', ['get', 'lake'], ['literal', [n.id, ...n.down]]]);
+  flow(map, true);
+  dim(map, [n.id, ...n.up, ...n.down]);
   map.getSource('outlet').setData({ type: 'FeatureCollection', features: n.outlet ? [{ type: 'Feature', properties: {},
     geometry: { type: 'Point', coordinates: [n.outlet.lon, n.outlet.lat] } }] : [] });
 }
 
+// with a lake selected, only the lakes of its network stay on the map (the rest come back when it is closed)
+function dim(map, ids) {
+  const f = ids ? ['in', ['get', 'lake_id'], ['literal', ids]] : null;
+  for (const id of ['lakes', 'lakes-line', 'bunds']) if (map.getLayer(id)) map.setFilter(id, f);
+}
+
 export function clearHighlight(map) {
   for (const id of ['lake-sel', 'catch-sel-fill', 'catch-sel-line', 'catch-up-fill', 'catch-up-line', 'lakes-up', 'lakes-down']) map.setFilter(id, NONE);
-  for (const id of ['streams-sel', 'path-up', 'path-down', 'path-arrows']) map.setFilter(id, NONE_L);
+  for (const id of ['streams-sel', 'path-up', 'path-down', STILL ? 'path-arrows' : 'path-flow']) map.setFilter(id, NONE_L);
+  flow(map, false);
+  dim(map, null);
   map.getSource('outlet').setData({ type: 'FeatureCollection', features: [] });
 }
 

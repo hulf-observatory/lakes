@@ -93,7 +93,7 @@ function rainSection(host, series, onRange, scope) {
     const s = series.filter((r) => r.date >= a && r.date <= b);
     const st = stats(s);
     host.querySelector('[data-o=total]').innerHTML = `${d1(st.total)}<small>mm</small>`;
-    host.querySelector('[data-o=cap]').textContent = `Rain ${scope === 'lake' ? 'on the catchment' : 'across HMDA, station average'}, ${short(a)} to ${fmt(b)} (${st.days} days)`;
+    host.querySelector('[data-o=cap]').textContent = `Rain ${scope === 'lake' ? 'on the land that feeds the lake' : 'across the Hyderabad region (HMDA), station average'}, ${short(a)} to ${fmt(b)} (${st.days} days)`;
     host.querySelector('[data-o=cal]').innerHTML = calendar(s);
     wireTips(host);
     host.querySelector('[data-o=rows]').innerHTML =
@@ -129,46 +129,72 @@ function harvestSection(host, roofM2, buildings, scope) {
     const L = litres(roofM2 * mm * RUNOFF);
     host.innerHTML = `<p class="eyebrow">Rooftop harvest</p>
       <div class="big">${L ? `${L[0]}<small>${L[1]}</small>` : '—'}</div>
-      <p class="cap">${L ? `Could be collected from the roofs ${scope === 'lake' ? 'in the catchment' : 'across HMDA'} from ${d1(mm)} mm of rain, ${short(a)} to ${fmt(b)}` : 'No rain in these dates'}</p>
+      <p class="cap">${L ? `Could be collected from the roofs ${scope === 'lake' ? 'on the land that feeds the lake' : 'across the Hyderabad region (HMDA)'} from ${d1(mm)} mm of rain, ${short(a)} to ${fmt(b)}` : 'No rain in these dates'}</p>
       <ul class="rows">${row('Rooftop area', area(roofM2))}${row('Buildings', n0(buildings))}${row('Share collected', RUNOFF)}</ul>
       <p class="note">Rooftop area × rain × ${RUNOFF}. Buildings from Overture Maps.</p>`;
   };
 }
 
-// ---- HMDA overview ----
+// area in everyday words: [number, unit]
+const areaW = (m2) => (!m2 ? ['—', ''] : m2 >= 1e6 ? [(m2 / 1e6).toFixed(1), 'sq km'] : m2 >= 1e4 ? [(m2 / 1e4).toFixed(1), 'hectares'] : [n0(m2), 'sq m']);
+const tile = (v, t) => `<li><b>${esc(v)}</b><span>${esc(t)}</span></li>`;
+const fold = (title, id, open) => `<details class="sec fold"${open ? ' open' : ''}><summary>${esc(title)}</summary><div id="${id}"></div></details>`;
+
+// ---- first screen ----
 export function renderOverview(ctx) {
-  head('HMDA', 'Lakes and their catchments', 'Tap a lake to see where its water comes from and where it goes, or tap anywhere to see which lake that spot drains into.');
+  head('', 'Hyderabad\u2019s lakes', 'See which lake the rain around you flows into, and where that water goes next.');
   const body = $('panel-body');
-  // every building in HMDA counted once (hmda_totals.json); adding up the catchments would count most roofs several
-  // times, since a lake's catchment holds the catchments of the lakes upstream
   const t = ctx.totals;
-  body.innerHTML = `<div class="sec" id="s-rain"></div><div class="sec" id="s-harvest"></div>
-    <div class="sec"><p class="eyebrow">Lakes and the rivers they end in</p><ul class="rows">${row('Lakes in HMDA', n0(ctx.lakeCount))}
+  body.innerHTML = `<div class="sec start">
+      <ol class="steps">
+        <li><b>Find your area.</b> Type a lake, colony or landmark in the box above.</li>
+        <li><b>Tap a lake</b> on the map. Lakes are the blue shapes.</li>
+        <li><b>Read its story:</b> the land that feeds it, and where its water goes.</li>
+      </ol>
+      <button type="button" class="btn-big" id="btn-locate">Use my location</button>
+      <p class="note" id="loc-msg" hidden></p>
+    </div>
+    ${fold('Rain', 's-rain')}
+    ${fold('Rooftop harvest', 's-harvest')}
+    <details class="sec fold"><summary>Download</summary><p class="note">Publicly available lake shapes are on <a href="https://data.opencity.in/dataset/hyderabad-and-telangana-water-bodies" target="_blank" rel="noopener">OpenCity</a>. These are not FTL boundaries and may differ from the boundaries shown on this map.</p></details>
+    <details class="sec fold"><summary>Rivers</summary><ul class="rows">${row('Lakes on this map', n0(ctx.lakeCount))}
       ${ctx.rivers.slice(0, 5).map(([r, k]) => row(r, `${n0(k)} lakes`)).join('')}</ul>
-    <p class="note">Rain from TGDPS automatic weather stations, counted per rain day from 08:30 to 08:30 IST${ctx.asOf ? `; newest reading ${fmtTime(ctx.asOf)}` : ''}.</p></div>`;
+    <p class="note">The map covers the Hyderabad metropolitan area (HMDA). Rain is from TGDPS automatic weather stations, counted per rain day from 08:30 to 08:30 IST${ctx.asOf ? `; newest reading ${fmtTime(ctx.asOf)}` : ''}.</p></details>`;
+  $('btn-locate').addEventListener('click', () => ctx.locate());
   rainSection($('s-rain'), ctx.series, t ? harvestSection($('s-harvest'), t.roof_m2, t.buildings, 'hmda') : () => {}, 'area');
 }
 
 // ---- one lake ----
 export function renderLake(n, ctx, spot) {
   const name = lakeName(n.id);
-  if (spot) head('Water from this spot flows into', name, `${spot.lat.toFixed(5)}° N, ${spot.lng.toFixed(5)}° E${spot.elev != null ? ` · ${n0(spot.elev)} m above sea level` : ''}`);
-  else head('Lake', name, `${area(n.area)} of water · catchment ${area(n.catchment)}`);
+  head(spot ? 'Rain falling here flows into' : 'Lake', name, '');
   const roof = ctx.roof.lake_catchment?.[n.id] || {};
+  const [cv, cu] = areaW(n.catchment), [lv, lu] = areaW(n.area);
+  const next = n.chain[0];
+  const story = `Rain that falls on <b>${cv} ${cu}</b> of land around it flows into this lake.`
+    + (n.up.length ? ` Water from <b>${n.up.length}</b> ${n.up.length === 1 ? 'lake' : 'lakes'} further up passes through it.` : '')
+    + (!next ? ' The data does not show where its water goes next.'
+      : next.river ? ` From here the water flows ${dist(next.metres)} to the <b>${esc(next.river)}</b>.`
+      : ` From here the water flows on to <b>${esc(lakeName(next.id))}</b>${n.river && n.outlet ? `, and reaches the <b>${esc(n.river)}</b> after ${dist(n.metres)}` : ''}.`);
+  const mm = ctx.series.reduce((s, r) => s + r.mm, 0);
   const chain = [`<li class="here">${esc(name)}</li>`,
     ...n.chain.map((c) => c.river ? `<li class="river">${esc(c.river)}<span>${dist(c.metres)}</span></li>`
       : `<li><button type="button" data-lake="${c.id}">${esc(lakeName(c.id))}</button><span>${dist(c.metres)}</span></li>`)];
   const body = $('panel-body');
   body.innerHTML = `
     <div class="sec">
-      <p class="eyebrow">Where the water goes</p>
-      <p class="lead">${n.up.length ? `<b>${n.up.length}</b> ${n.up.length === 1 ? 'lake drains' : 'lakes drain'} into it. ` : 'No other lake drains into it. '}
-        ${n.river ? `Its water reaches the <b>${esc(n.river)}</b>${n.down.length ? ` through ${n.down.length} ${n.down.length === 1 ? 'lake' : 'lakes'}` : ''}.` : 'Its water does not reach a river in the data.'}</p>
-      <ul class="flow">${chain.join('')}</ul>
-      ${n.metres && n.outlet ? `<p class="note">${dist(n.metres)} along the flow path to the river.</p>` : ''}
+      <p class="story">${story}</p>
+      <ul class="tiles">${tile(lv, `${lu} of water`)}${tile(cv, `${cu} of land feeds it`)}
+        ${ctx.series.length ? tile(n0(mm), `mm of rain on that land since ${short(ctx.series[0].date)}`) : ''}</ul>
     </div>
-    <div class="sec" id="s-rain"></div>
-    <div class="sec" id="s-harvest"></div>`;
+    <div class="sec">
+      <p class="eyebrow">Downstream</p>
+      <ul class="flow">${chain.join('')}</ul>
+      <p class="note">Distances are along the path the water takes. Tap a lake in the list to open it.</p>
+    </div>
+    ${fold('Rain', 's-rain')}
+    ${fold('Rooftop harvest', 's-harvest')}
+    <p class="note">The land that feeds a lake is called its catchment. It is the dashed outline on the map.</p>`;
   body.querySelectorAll('[data-lake]').forEach((b) => b.addEventListener('click', () => ctx.open(b.dataset.lake)));
   rainSection($('s-rain'), ctx.series, harvestSection($('s-harvest'), roof.total_roof_m2 || 0, roof.n_buildings || 0, 'lake'), 'lake');
   body.scrollTop = 0;
@@ -176,15 +202,14 @@ export function renderLake(n, ctx, spot) {
 
 // ---- a spot that reaches a river without passing a lake, or outside the area ----
 export function renderSpot(spot, cell) {
-  const where = `${spot.lat.toFixed(5)}° N, ${spot.lng.toFixed(5)}° E`;
   const body = $('panel-body');
   if (!cell) {
-    head('Spot', 'Outside the mapped area', where);
-    body.innerHTML = '<div class="sec"><p class="lead">The atlas covers HMDA only.</p></div>';
+    head('This spot', 'Outside the map', '');
+    body.innerHTML = '<div class="sec"><p class="story">This map covers only the Hyderabad metropolitan area (HMDA).</p></div>';
     return;
   }
-  head('Water from this spot flows to', cell.river ? `the ${cell.river}` : 'no lake or river found', `${where}${cell.elev != null ? ` · ${n0(cell.elev)} m above sea level` : ''}`);
-  body.innerHTML = `<div class="sec"><p class="lead">${cell.river
+  head('Rain falling here flows to', cell.river ? `the ${cell.river}` : 'no lake or river found', '');
+  body.innerHTML = `<div class="sec"><p class="story">${cell.river
     ? `It reaches the <b>${esc(cell.river)}</b>${cell.toRiver ? ` after ${dist(cell.toRiver)}` : ''} without passing through a lake.`
     : 'No lake or river was found downhill of this spot.'}</p></div>`;
 }

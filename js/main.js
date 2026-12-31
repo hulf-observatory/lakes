@@ -29,7 +29,7 @@ async function main() {
   // rivers the HMDA lakes end in, by number of lakes
   const rc = {};
   for (const rec of Object.values(graph.lakes)) if (rec.h && rec.tr) rc[rec.tr] = (rc[rec.tr] || 0) + 1;
-  ctx = { roof, totals, lakeCount: lakeCount(), rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), open: (id) => openLake(id) };
+  ctx = { roof, totals, lakeCount: lakeCount(), rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), open: (id) => openLake(id), locate };
 
   loader('Drawing the map', 45);
   const sharedView = location.hash.includes('map=');      // a shared link with its own map position: keep it
@@ -37,6 +37,8 @@ async function main() {
   loader('Almost there', 85);
   await initGrid().catch((e) => console.warn('grid:', e.message));
 
+  placeSearch(); matchMedia('(max-width: 767px)').addEventListener('change', placeSearch);
+  $('btn-back').addEventListener('click', () => overview(true));
   wireMap();
   wireControls(overlays);
   wireBar();
@@ -52,7 +54,23 @@ async function main() {
 }
 
 // ---------------- states ----------------
+// the search box sits at the top of the side panel; on a phone, where the panel is a sheet at the bottom, on the map
+function placeSearch() { (phone() ? $('tools') : $('panel-search')).prepend($('search-box')); }
+
+function locate() {
+  const msg = $('loc-msg');
+  const say = (t) => { if (msg) { msg.textContent = t; msg.hidden = false; } };
+  if (!navigator.geolocation) { say('This browser cannot find your location. Type your area in the box above instead.'); return; }
+  say('Finding where you are…');
+  navigator.geolocation.getCurrentPosition((p) => {
+    const spot = { lng: p.coords.longitude, lat: p.coords.latitude };
+    map.jumpTo({ center: [spot.lng, spot.lat], zoom: 14 });
+    openSpot(spot);
+  }, () => say('Could not find your location. Type your area in the box above instead.'), { timeout: 10000 });
+}
+
 function overview(fit) {
+  $('btn-back').hidden = true;
   clearHighlight(map); setPoint(map, null);
   $('legend').classList.remove('has-sel');
   renderOverview({ ...ctx, series: hmdaRain() });
@@ -63,6 +81,7 @@ function overview(fit) {
 function openLake(id, { spot, fly = true } = {}) {
   const n = walk(id);
   if (!n) return;
+  $('btn-back').hidden = false;
   highlight(map, n);
   $('legend').classList.add('has-sel');
   if (!spot) setPoint(map, null);
@@ -77,6 +96,7 @@ function openLake(id, { spot, fly = true } = {}) {
 
 async function openSpot(spot) {
   setPoint(map, [spot.lng, spot.lat]);
+  $('btn-back').hidden = false;
   const cell = await lookup(spot.lng, spot.lat);
   if (cell?.lake && lake(cell.lake)) { openLake(cell.lake, { spot: { ...spot, elev: cell.elev } }); return; }
   clearHighlight(map);
@@ -179,15 +199,17 @@ function closeMenus() {
 
 function wireSearch() {
   const input = $('ps-input'), res = $('ps-results');
-  // lakes are searchable by number ("Lake 928" or "928")
+  // lakes are searchable by name or number ("Durgam Cheruvu", "Lake 928" or "928")
   const lakes = Object.entries(hmdaLakes()).map(([id, bb]) => ({ name: lakeName(id), kind: 'lake', bbox: bb, id }));
+  const named = lakes.some((l) => !/^Lake \d+$/.test(l.name));
+  const idOf = new Map(lakes.map((l) => [`${l.name}|${l.bbox.join()}`, l.id]));   // names repeat; name and place do not
   createPlaceSearch({
     input, results: res, getMap: () => map,
-    local: () => (/\d/.test(input.value) ? lakes : []),
-    onSelect: (p) => {                       // the module passes its own copy; a lake comes back as "Lake 928"
+    local: () => (named || /\d/.test(input.value) ? lakes : []),
+    onSelect: (p) => {                       // the module passes its own copy (name, kind, bbox), without the id
       res.hidden = true;
-      const m = p?.kind === 'lake' && /(\d+)$/.exec(p.name);
-      if (m) openLake(`lake_${m[1].padStart(5, '0')}`);
+      const id = p?.kind === 'lake' && p.bbox && idOf.get(`${p.name}|${p.bbox.join()}`);
+      if (id) openLake(id);
     },
   });
   input.addEventListener('focus', () => { res.hidden = false; });

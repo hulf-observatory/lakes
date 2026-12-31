@@ -135,12 +135,13 @@ a:hover { text-decoration-color: var(--ink); }
 #legend .note { margin-top: 8px; font-size: 11.5px; }
 #legend:not(.has-sel) .sel-only { display: none; }
 .sw { width: 14px; height: 10px; border-radius: 2px; flex: none; }
-.sw.lake { background: var(--w4); opacity: .75; }
+.sw.lake { background: var(--w4); opacity: .9; }
 .sw.river { background: var(--w5); }
 .sw.sel { background: rgba(24,95,165,.10); border: 1.5px dashed var(--ink); }
 .ln { width: 16px; height: 0; border-top: 3px solid; flex: none; border-radius: 2px; }
 .ln.up { border-color: var(--w3); }
 .ln.down { border-color: var(--w5); }
+.ln.bund { border-color: #8F3212; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; margin: 0 3px; }
 .dot.out { background: var(--outlet); box-shadow: 0 0 0 2px #fff; }
 
@@ -225,3 +226,106 @@ a:hover { text-decoration-color: var(--ink); }
   .sheet-card { padding: 22px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* ---- Simpler layout (Dec 2026), laid over the rules above.
+   Bigger text and buttons, a search box at the top of the panel, a lake card that reads as a short story,
+   details folded away, a small legend that opens on demand. */
+:root { --panel-w: 420px; --ctl-h: 44px; }
+body { font-size: 16px; }
+.topact .btn-plain { font-size: 15px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; }
+
+/* search at the top of the panel */
+#panel-search { padding: 16px 24px 0; position: relative; }
+#panel-search:empty { display: none; }
+#panel-search .search { height: 52px; border: 1.5px solid var(--ink); border-radius: var(--r-ctl); box-shadow: none; background: #fff; padding: 0 14px; }
+#panel-search .search input { font-size: 17px; }
+#panel-search .ps-pop { position: absolute; left: 24px; right: 24px; top: calc(100% + 6px); width: auto; z-index: 20; }
+.ps-item { padding: 12px 10px; }
+.ps-name { font-size: 16px; }
+.ps-ctx { font-size: 13.5px; }
+
+/* panel head */
+#panel-head { padding: 18px 24px 16px; }
+#panel-head h1 { font-size: 27px; }
+#p-eyebrow:empty { display: none; }
+#p-sub { font-size: 17px; line-height: 1.45; margin-top: 8px; }
+.back { display: inline-flex; align-items: center; height: 40px; margin: 0 0 12px; padding: 0 14px; border: 1px solid var(--border-2);
+  border-radius: var(--r-ctl); background: #fff; cursor: pointer; font-size: 15px; }
+.back:hover { background: var(--surface-2); }
+.back[hidden] { display: none; }
+
+/* first screen */
+.steps { margin: 0 0 18px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 14px; }
+.steps li { position: relative; padding-left: 44px; font-size: 16.5px; line-height: 1.45; color: var(--text-2); counter-increment: s; }
+.steps li b { color: var(--ink); }
+.steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%;
+  border: 1.5px solid var(--ink); display: grid; place-items: center; font-weight: 700; font-size: 15px; color: var(--ink); }
+.btn-big { display: block; width: 100%; height: 52px; border: 0; border-radius: var(--r-ctl); background: var(--ink); color: #fff;
+  font-size: 17px; font-weight: 700; cursor: pointer; }
+.btn-big:hover { background: #000; }
+.note { font-size: 14px; }
+
+/* the lake card */
+.story { margin: 0 0 16px; font-size: 18px; line-height: 1.5; color: var(--text-2); }
+.story b { color: var(--ink); }
+.tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tiles li { padding: 12px 10px; background: var(--band); border: 1px solid var(--border); border-radius: var(--r-card); }
+.tiles b { display: block; font-size: 26px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tiles span { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.35; color: var(--text-2); }
+.flow li { font-size: 16.5px; padding: 7px 0 7px 26px; }
+.flow li::after { top: 15px; }
+.flow li:first-child::before { top: 18px; }
+.flow li:last-child::before { bottom: calc(100% - 18px); }
+.flow li span { font-size: 14px; }
+.eyebrow { font-size: 12px; }
+
+/* folded details */
+.fold { padding: 0; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; cursor: pointer; list-style: none;
+  font-size: 17px; font-weight: 700; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::after { content: '+'; font-size: 24px; font-weight: 400; color: var(--muted); }
+.fold[open] > summary::after { content: '\2212'; }
+.fold[open] { padding-bottom: 20px; }
+.fold .eyebrow:first-child { display: none; }
+.rows li { font-size: 15.5px; padding: 6px 0; }
+.cap { font-size: 14.5px; }
+.seg button { height: 40px; font-size: 15px; }
+.dates label { font-size: 14px; }
+.dates input { height: 44px; font-size: 15px; }
+.key { font-size: 13px; }
+
+/* map controls */
+.fbtn { height: 44px; font-size: 15.5px; padding: 0 16px; }
+.chk { font-size: 16px; padding: 8px 0; }
+.chk input { width: 20px; height: 20px; }
+#tools #search-box { width: 100%; }
+#tools .search { height: 48px; }
+#tools .search input { font-size: 16.5px; }
+#legend { padding: 0; max-width: 300px; }
+#legend > summary { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; cursor: pointer; list-style: none; font-size: 15.5px; font-weight: 700; }
+#legend > summary::-webkit-details-marker { display: none; }
+#legend > summary::after { content: '+'; margin-left: auto; padding-left: 12px; font-size: 20px; font-weight: 400; color: var(--muted); }
+#legend[open] > summary::after { content: '\2212'; }
+#legend ul { padding: 0 16px 14px; gap: 9px; }
+#legend li { font-size: 15px; }
+#map-tip { font-size: 15px; padding: 6px 10px; }
+.maplibregl-ctrl-group button { width: 40px !important; height: 40px !important; }
+
+@media (max-width: 767px) {
+  #panel { height: 52dvh; }
+  #panel-head { padding: 4px 16px 10px; }
+  #panel-head h1 { font-size: 22px; }
+  #p-sub { font-size: 16px; }
+  .topact > button, .obs-appmenu > button { height: 40px; }
+  .topact .btn-plain { padding: 0 10px; font-size: 14px; }
+  #btn-about { display: none; }
+  .story { font-size: 17px; }
+  .tiles b { font-size: 22px; }
+  .tiles span { font-size: 12.5px; }
+  #legend { display: block; left: 8px; bottom: 34px; }
+  #legend > summary { height: 40px; font-size: 14.5px; }
+}
+
+.topact .btn-plain { white-space: nowrap; }
+@media (max-width: 767px) { .topact .btn-plain { padding: 0 10px; font-size: 14px; } }
