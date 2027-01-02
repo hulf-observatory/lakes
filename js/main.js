@@ -104,7 +104,7 @@ async function openSpot(spot, push = true) {
 // the address follows what is open, so it can be shared and the browser's Back button closes a story
 function setAddress({ lake: id, pt }, push) {
   const u = new URL(location.href);
-  for (const k of ['lake', 'pt', 'story']) u.searchParams.delete(k);
+  for (const k of ['lake', 'pt', 'story', 'pdf']) u.searchParams.delete(k);
   if (id) u.searchParams.set('lake', id);
   if (pt) u.searchParams.set('pt', `${pt.lng.toFixed(5)},${pt.lat.toFixed(5)}`);
   if (push && u.search !== location.search) history.pushState(null, '', u); else history.replaceState(null, '', u);

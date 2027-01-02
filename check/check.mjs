@@ -148,10 +148,7 @@ expect('percentage first', /^Lake area\s*[\d.]+%\s*of the lake area shows as bui
 expect('trees off again', await evaluate("window.__lakesMap.getLayoutProperty('trees', 'visibility') === 'none'"), 'trees still showing');
 expect('story bar', await evaluate("!!document.querySelector('#storybar #sb-menu #btn-sitemenu') && /All lakes/.test(document.getElementById('back').textContent) && document.getElementById('sb-home').href.endsWith('urbanobservatory.in/')"), 'back, home or menu missing');
 expect('get the data', await evaluate("document.querySelector('#steps .getdata a').href.endsWith('/data/request/?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain')"), 'link');
-// the PDF: made on the device, a real file (the download itself is caught here)
-await evaluate("(() => { const oc = URL.createObjectURL; URL.createObjectURL = (b) => { window.__pdf = b; return oc.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__pdfName = this.download; }; document.querySelector('[data-act=pdf]').click(); })()");
-for (let i = 0; i < 40 && !(await evaluate('!!window.__pdf')); i++) await sleep(500);
-expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-atlas.pdf' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
+expect('pdf is asked for in the form', await evaluate("!document.querySelector('[data-act=pdf]') && [...document.querySelectorAll('#steps [data-k=end] a')].some((a) => a.href.endsWith('/data/request/?lake=ftl_2876'))"), 'link');
 expect('map tools in a lake story', await evaluate("getComputedStyle(document.getElementById('tools')).display !== 'none'"), 'tools hidden');
 await evaluate("document.getElementById('btn-layers').click()");
 await sleep(300);
@@ -174,6 +171,14 @@ expect('no message on a lake inside HMDA', !(await card('lake')).includes('insid
 await open('?lake=oc_54856_2783');
 expect('part-inside message', (await card('lake')).includes('Only 61% of this lake'), (await card('lake')).slice(0, 200));
 expect('part-inside built-up', (await card('onland')).includes('of the catchment inside HMDA is built-up'), (await card('onland')).slice(0, 160));
+
+// 4c. the emailed link: the story starts with the PDF card, and the address loses pdf=1
+await open('?lake=ftl_2876&pdf=1');
+expect('pdf card first', (await cards()).startsWith('pdf,lake,') && await evaluate("location.search === '?lake=ftl_2876'"), await cards());
+// the PDF: made on the device, a real file (the download itself is caught here)
+await evaluate("(() => { const oc = URL.createObjectURL; URL.createObjectURL = (b) => { window.__pdf = b; return oc.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__pdfName = this.download; }; document.querySelector('[data-act=pdf]').click(); })()");
+for (let i = 0; i < 40 && !(await evaluate('!!window.__pdf')); i++) await sleep(500);
+expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-atlas.pdf' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
 
 // 5. a spot: the map click path (grid lookup → lake)
 await open('?pt=78.4500,17.4200');
