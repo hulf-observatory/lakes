@@ -90,25 +90,30 @@ async function shot(name) {
 const text = (id) => evaluate(`document.getElementById('${id}').innerText`);
 const cards = () => evaluate("[...document.querySelectorAll('#steps .step')].map((s) => s.dataset.k).join()");
 const card = (k) => evaluate(`document.querySelector('#steps .step[data-k="${k}"]')?.innerText || ''`);
-const toCard = async (k, off = 0) => { await evaluate(`(() => { const s = document.querySelector('#steps .step[data-k="${k}"]'); scrollTo(0, s.getBoundingClientRect().top + scrollY - innerHeight * 0.35 + ${off}); })()`); await sleep(2500); };
+// scroll to a card's stretch of the page; `part` (0 to 1) is how far into it
+const toCard = async (k, part = 0) => { await evaluate(`(() => { const s = document.querySelector('#steps .step[data-k="${k}"]'); scrollTo(0, +s.dataset.y + 2 + ${part} * s.dataset.len); })()`); await sleep(2500); };
 function expect(step, cond, detail) { if (!cond) problems.push(`${step}: ${detail}`); else console.log('ok  ', step); }
 
 // 1. the main page: HMDA's story, with the search box in its first card
 await viewport(1440, 900);
 await open('');
-expect('main page cards', (await cards()) === 'c-lakes,c-elev,c-drains,c-built,c-rain,c-harvest,c-end', await cards());
+expect('main page cards', (await cards()) === 'c-lakes,c-rain,c-harvest,c-elev,c-drains,c-xlake,c-inlakes,c-xcatch,c-built,c-end', await cards());
 expect('main page lake count', /4,531\s*lakes/.test(await card('c-lakes')), (await card('c-lakes')).slice(0, 120));
 expect('main page rain', /\d+(\.\d)? ?mm/.test(await card('c-rain')), (await card('c-rain')).slice(0, 200));
 expect('search box in its card', await evaluate("!!document.querySelector('#search-slot #ps-input')"), 'not there');
 expect('main page not in the dark frame', await evaluate("!document.body.classList.contains('story')"), 'story class set');
-expect('main page built-up', /of HMDA is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
+expect('main page built-up', /of the land that feeds the lakes is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
 expect('map moves with drag, story with scroll', await evaluate("window.__lakesMap.cooperativeGestures.isEnabled() && getComputedStyle(document.getElementById('map-wrap')).pointerEvents !== 'none'"), 'gestures');
 await shot('1-main');
 await toCard('c-elev');
 expect('main page ground colours', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
-await toCard('c-built', 300);
+await toCard('c-built', 0.5);
 expect('main page year badge', await evaluate("!document.getElementById('yr').hidden && +document.getElementById('yr-n').textContent > 1985"), await text('yr-n'));
 await shot('2-main-built');
+expect('one card at a time', await evaluate("document.querySelectorAll('#steps .step.on').length === 1"), 'more or fewer than one');
+await toCard('c-xlake');
+expect('example lake', /of its lake area shows as built-up/.test(await card('c-xlake')) && await evaluate("JSON.stringify(window.__lakesMap.getFilter('lake-sel')).includes('_')"), (await card('c-xlake')).slice(0, 120));
+await shot('2b-example-lake');
 
 // 3. a lake with an FTL sheet, lakes upstream and a chain to the river
 await open('?lake=ftl_2876');
@@ -116,12 +121,12 @@ expect('lake title', /Pedda cheruvu/.test(await text('bar-name')), await text('b
 expect('lake cards', (await cards()) === 'lake,sheet,land,elev,drains,onland,inside,rain,goes,river,end', await cards());
 expect('lake sheet', /561\.85/.test(await card('sheet')) && /Open the HMDA sheet/.test(await card('sheet')), (await card('sheet')).slice(0, 200));
 expect('lake upstream', /14\s*lakes further up drain into it/.test(await card('drains')), (await card('drains')).slice(0, 120));
-expect('lake built-up', /31%\s*of that land is built-up/.test(await card('onland')), (await card('onland')).slice(0, 120));
+expect('lake built-up', /31%\s*of the catchment is built-up/.test(await card('onland')), (await card('onland')).slice(0, 120));
 expect('lake river', /to the Manjra/.test(await card('river')), (await card('river')).slice(0, 120));
 expect('lake highlight', await evaluate("JSON.stringify(window.__lakesMap.getFilter('lake-sel')).includes('ftl_2876')"), 'selection filter');
 await toCard('elev');
 expect('ground colours on', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
-await toCard('onland', 300);
+await toCard('onland', 0.5);
 expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');
 await shot('3-lake');
 expect('map tools in a lake story', await evaluate("getComputedStyle(document.getElementById('tools')).display !== 'none'"), 'tools hidden');

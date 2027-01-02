@@ -1,15 +1,19 @@
 // The cards and the stories. The map fills the page, cards float over it at the side and the page scrolls; the map
 // follows each card.
-//   city      the main page, HMDA's story: search and the lakes, elevation, drains, built-up growth, rain, harvest.
+//   city      the main page: lakes and search, rain, rooftop harvest, how it works (elevation, drains), built-up
+//             inside a lake (an example picked at random), inside all lakes, in a catchment (another example, seen
+//             at a tilt), in all catchments.
 //   lake      one lake's story, in its own dark-framed view: the lake, its FTL sheet, catchment, elevation, drains,
 //             built-up, lake area, rain, downstream, outlet, download. "Start again" goes back to the main page.
+// ONE card stays in place and changes as the page scrolls: every step owns a stretch of the page's height (`data-y`
+// is where it starts, `data-len` how long it is) and the step whose stretch holds the scroll position is shown.
 // Plain scrolling anywhere (over the map too) moves the story on. The map can still be moved: drag to pan, Cmd or Ctrl
 // + scroll to zoom, two fingers on a phone (MapLibre's cooperative gestures); the next card puts the view back.
 // Titles are the standard plain names (observatory-work/DESIGN-SYSTEM.md section 9a). The figures for the built-up,
 // roads, trees, elevation and FTL-sheet cards come from story.json (observatory-work/lakes/pipeline/story_stats.py);
 // without that file those cards are left out and the rest still works.
 import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
-import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, lakeLook, BUILT_STEPS, BUILT_REDS } from './map.js';
+import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
 import { lakeName } from './network.js';
 import { rainSection, harvestSection } from './panel.js';
 
@@ -32,6 +36,9 @@ const fmtTime = (s) => { const d = new Date(s); return isNaN(d) ? s : d.toLocale
 const BUILT_KEY = `<ul class="key"><li><i class="sq" style="background:${BUILT_REDS[0]}"></i>Built earlier</li><li><i class="sq" style="background:${BUILT_REDS[5]}"></i>Built later</li><li><i class="sq" style="background:${BUILT_REDS[8]}"></i>Newest</li></ul>`;
 const BUILT_NOTE = 'Built-up is read from satellite images: in 30 m squares up to 2015 and 10 m squares from 2016.';
 const GROUND_NOTE = 'Ground height from FABDEM (University of Bristol), a 30 m model with buildings and trees taken out.';
+const EDGE_NOTE = 'Counted from satellite data in 10 m squares (30 m before 2016), so a square on the edge can be counted by mistake. This is not a survey of buildings.';
+const DISCLAIMER = 'This page is made by the Hyderabad Urban Observatory from public data and is for information only. It is not an official or legal record and must not be used to decide ownership, boundaries or encroachment. The lake extent, the catchment and the flow paths are worked out from published maps and elevation models and can be wrong. Built-up land is read from satellite data in 10 m and 30 m squares and can be wrong, most of all at the edges. For the official lake map, see HMDA (lakes.hmda.gov.in).';
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FLOW_NOTE = 'Worked out from a 15 m ground elevation model (Google GEM-15). It shows where the ground sends water; built drains and pipes are not in it.';
 
 // built-up land by the end of each five-year step (from hectares added in each step): every bar stands on all the
@@ -55,44 +62,62 @@ function chart(add, title) {
 
 export function createStory({ map, S, ctx, hooks }) {
   let kind = 'city', steps = [], cur = -1, n = null, F = null, first = true, shownStep = -2, builtOpacity = 0.92;
+  // the examples on the main page: lakes whose lake area, and catchments whose land, show as mostly built-up
+  const L = S?.lakes || {};
+  const EX_LAKES = Object.keys(L).filter((id) => L[id].la >= 1 && L[id].bb && sum(L[id].l) / L[id].la >= 0.5);
+  const EX_CATCH = Object.keys(L).filter((id) => L[id].ca >= 20 && !L[id].o && ctx.catchBox(id) && sum(L[id].b) / L[id].ca >= 0.6);
+  const ex = { lake: null, catch: null };
   const weatherLink = `<div class="acts"><a class="btn" href="${WEATHER_RAIN_URL}" target="_blank" rel="noopener">See more rain patterns ↗</a></div>`;
   const rainNote = `<p class="note">Rain from TGDPS automatic weather stations, counted per rain day from 08:30 to 08:30 IST${ctx.asOf ? `; newest reading ${esc(fmtTime(ctx.asOf))}` : ''}.</p>`;
 
   // ---------------- the cards ----------------
+  const exLake = () => { const id = ex.lake, f = L[id], tot = sum(f.l), v = f.f?.v;
+    return `<p class="eyebrow">Built-up inside a lake</p><h2>${esc(lakeName(id))}</h2>
+      ${big(pct(tot, f.la), 'of its lake area shows as built-up')}
+      <p class="cap">${area(tot)} of the ${area(f.la)}, by July 2026${v ? ` · ${esc(v)}` : ''}</p>
+      ${BUILT_KEY}
+      <div class="acts"><button type="button" class="btn ink" data-lake="${esc(id)}">Open this lake</button><button type="button" class="btn" data-act="again">Another lake</button></div>
+      <p class="note">One of ${n0(EX_LAKES.length)} lakes where half or more of the lake area shows as built-up, picked at random. ${EDGE_NOTE}</p>`; };
+  const exCatch = () => { const id = ex.catch, f = L[id], tot = sum(f.b);
+    return `<p class="eyebrow">Built-up in a catchment</p><h2>${esc(lakeName(id))}</h2>
+      ${big(pct(tot, f.ca), 'of its catchment is built-up')}
+      <p class="cap">${area(tot)} of the ${area(f.ca)} of land that feeds it, by July 2026</p>
+      <ul class="key"><li><i class="catch"></i>Catchment</li></ul>
+      <div class="acts"><button type="button" class="btn ink" data-lake="${esc(id)}">Open this lake</button><button type="button" class="btn" data-act="again">Another lake</button></div>
+      <p class="note">One of ${n0(EX_CATCH.length)} lakes whose catchment is 60% or more built-up, picked at random. ${BUILT_NOTE}</p>`; };
   function citySteps(spot) {
-    const C = S?.city, out = [], rv = ctx.rivers, net = ctx.net;
+    const C = S?.city, out = [], rv = ctx.rivers;
+    ex.lake = EX_LAKES.length ? pick(EX_LAKES) : null; ex.catch = EX_CATCH.length ? pick(EX_CATCH) : null;
     if (spot) out.push({ key: 'c-spot', html: `<p class="eyebrow">${esc(spot.eyebrow)}</p><h2>${esc(spot.title)}</h2><p>${spot.text}</p>` });
     out.push({ key: 'c-lakes', html: `<p class="eyebrow">Search</p><div id="search-slot"></div>
       <div class="acts"><button type="button" class="btn" data-act="locate">Use my location</button></div>
       <p class="note" id="loc-msg" hidden></p>
       <p class="note">Search, or tap a lake on the map, to open that lake.</p>
       <hr><p class="eyebrow">Lakes</p>${big(n0(ctx.lakeCount), 'lakes in HMDA')}
-      ${C ? `<p class="cap">HMDA covers ${area(C.area)}</p>` : ''}
       ${C ? `<ul class="rows">${row('With an FTL boundary from HMDA', n0(C.ftl))}
-        ${C.la ? row('Lake area, all lakes together', `${area(C.la)} · ${pct(C.la, C.area)} of HMDA`) : ''}
-        ${C.ca ? row('Catchments, all together', `${area(C.ca)} · ${pct(C.ca, C.area)} of HMDA`) : ''}</ul>
-        ${C.ca ? '<ul class="key"><li><i class="catch"></i>Catchment</li></ul><p class="note">A catchment is the land whose rain flows into a lake. Catchments sit inside each other, so they are merged here, not added up.</p>' : ''}` : ''}` });
-    out.push({ key: 'c-elev', html: `<p class="eyebrow">Elevation</p><p class="cap">Rain runs downhill, from the brown to the green</p>
-      <div class="ramp"></div><div class="ramp-l"><span>lower</span><span>higher</span></div>
-      <p class="note">${GROUND_NOTE}</p>` });
-    if (rv.length) out.push({ key: 'c-drains', html: `<p class="eyebrow">Drains</p>${big(n0(rv[0][1]), `lakes drain to the ${rv[0][0]}`)}
-      <p class="cap">The paths of the rain join lake to lake and end in a river</p>
-      <ul class="rows">${rv.slice(0, 5).map(([r, k]) => row(r, `${n0(k)} lakes`)).join('')}</ul>
-      ${net ? `<ul class="rows">${row('Lakes that take water from another lake', n0(net.fed))}
-        ${row('Lakes at the top of a chain', n0(net.top))}
-        ${net.longest ? row('Longest chain before the river', `${n0(net.longest.n)} lakes`) : ''}
-        ${net.most?.n ? `<li><span class="k">Most lakes upstream</span><span class="v"><a href="?lake=${esc(net.most.id)}" data-lake="${esc(net.most.id)}">${esc(ctx.lakeName(net.most.id))}</a> · ${n0(net.most.n)}</span></li>` : ''}</ul>` : ''}
-      <p class="note">${FLOW_NOTE} Zoom in to see the finer paths.</p>` });
-    if (C) { const tot = sum(C.b);
-      out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up</p>${big(pct(tot, C.area), 'of HMDA is built-up')}
-        <p class="cap">${area(tot)} of the ${area(C.area)}, by July 2026</p>
-        ${chart(C.b, 'Built-up')}${BUILT_KEY}
-        ${C.cb ? `<ul class="rows">${row('Built-up in the catchments', `${area(sum(C.cb))} · ${pct(sum(C.cb), C.ca)} of them`)}
-          ${row('Built-up inside the lake areas', `${area(sum(C.lb))} · ${pct(sum(C.lb), C.la)} of them`)}</ul>` : ''}
-        <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red. ${BUILT_NOTE} ${area(C.ba)} of it has an assumed year, not a measured one.</p>` }); }
+        ${C.la ? row('Lake area, all lakes together', `${area(C.la)} · ${pct(C.la, C.area)} of HMDA`) : ''}</ul>` : ''}` });
     out.push({ key: 'c-rain', html: `<div id="s-rain"></div>${weatherLink}${rainNote}` });
     out.push({ key: 'c-harvest', html: '<div id="s-harvest"></div>' });
-    out.push({ key: 'c-end', html: `<p class="eyebrow">Search</p>
+    out.push({ key: 'c-elev', html: `<p class="eyebrow">How it works · Elevation</p><h2>Rain runs downhill</h2><p class="cap">From the brown ground to the green</p>
+      <div class="ramp"></div><div class="ramp-l"><span>lower</span><span>higher</span></div>
+      <p class="note">${GROUND_NOTE}</p>` });
+    if (rv.length) out.push({ key: 'c-drains', html: `<p class="eyebrow">How it works · Drains</p><h2>It gathers in drains, fills a lake, and spills to the next</h2>
+      <p class="cap">The paths join lake to lake and end in a river</p>
+      <ul class="rows">${rv.slice(0, 5).map(([r, k]) => row(r, `${n0(k)} lakes`)).join('')}</ul>
+      <p class="note">${FLOW_NOTE}</p>` });
+    if (C && ex.lake) out.push({ key: 'c-xlake', html: exLake() });
+    if (C?.lb) out.push({ key: 'c-inlakes', html: `<p class="eyebrow">Built-up inside lakes · HMDA</p>${big(area(sum(C.lb)), 'inside lake areas shows as built-up')}
+      <p class="cap">${pct(sum(C.lb), C.la)} of the ${area(C.la)} of lake area in HMDA, by July 2026</p>
+      ${chart(C.lb, 'Built-up inside lake areas')}${BUILT_KEY}
+      <p class="note">Keep scrolling: the map adds the built-up land five years at a time. ${EDGE_NOTE}</p>` });
+    if (C && ex.catch) out.push({ key: 'c-xcatch', html: exCatch() });
+    if (C) { const tot = sum(C.b);
+      out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up in catchments · HMDA</p>${C.cb ? big(pct(sum(C.cb), C.ca), 'of the land that feeds the lakes is built-up') : big(pct(tot, C.area), 'of HMDA is built-up')}
+        ${C.cb ? `<p class="cap">${area(sum(C.cb))} of the ${area(C.ca)} of catchments, by July 2026</p>` : ''}
+        ${chart(C.cb || C.b, 'Built-up in catchments')}${BUILT_KEY}
+        <ul class="rows">${row('All of HMDA', `${area(tot)} · ${pct(tot, C.area)} of HMDA is built-up`)}</ul>
+        <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red. A catchment is the land whose rain flows into a lake. ${BUILT_NOTE}</p>` }); }
+    out.push({ key: 'c-end', html: `<p class="eyebrow">Search</p><h2>Find your lake</h2>
       <div class="acts"><button type="button" class="btn ink" data-act="top">Search a place</button></div>` });
     return out;
   }
@@ -100,7 +125,7 @@ export function createStory({ map, S, ctx, hooks }) {
   function lakeSteps(spot) {
     const id = n.id, name = esc(lakeName(id)), f = F?.f, out = [];
     const src = id.startsWith('ftl_') ? 'ftl' : id.startsWith('oc_') ? 'oc' : 'atlas';
-    const isFtl = src === 'ftl', outline = isFtl ? 'FTL boundary' : 'lake outline';
+    const isFtl = src === 'ftl', ext = `<span class="no-print">${isFtl ? 'FTL boundary' : 'lake outline'}</span><span class="print-only">lake extent</span>`;
     const lakeHa = n.area / 1e4, catchHa = n.catchment / 1e4;
     const roof = ctx.roof.lake_catchment?.[id] || {};
     const next = n.chain[0];
@@ -108,13 +133,14 @@ export function createStory({ map, S, ctx, hooks }) {
     const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF) ↗</a>` : '';
 
     out.push({ key: 'lake', html: `<p class="eyebrow">${spot ? 'Rain falling here flows into' : 'Lake'}</p><h2>${name}</h2>
-      <p>${where ? `In ${esc(where)}. ` : ''}${lakeHa ? `${isFtl ? 'At full tank level its water covers' : 'Its outline on the map covers'} <b>${area(lakeHa)}</b>.` : ''}</p>
-      <p>${isFtl ? 'The outline on the map is its Full Tank Level (FTL) boundary, traced from the survey sheet that HMDA publishes. The bund, the built bank that holds the water, is drawn as a separate line.'
+      <p>${where ? `In ${esc(where)}. ` : ''}${lakeHa ? `<span class="no-print">${isFtl ? 'At full tank level its water covers' : 'Its outline on the map covers'}</span><span class="print-only">The lake extent covers</span> <b>${area(lakeHa)}</b>.` : ''}</p>
+      <p class="print-only">The outline on the map is the lake extent.</p>
+      <p class="no-print">${isFtl ? 'The outline on the map is its Full Tank Level (FTL) boundary, traced from the survey sheet that HMDA publishes. The bund, the built bank that holds the water, is drawn as a separate line.'
         : src === 'oc' ? 'There is no HMDA FTL sheet for this lake in our set. The outline on the map is from the Government of Telangana water bodies list published on OpenCity. It is not an FTL boundary.'
           : 'There is no HMDA FTL sheet for this lake in our set. The outline on the map is the one the earlier Lake Atlas used. It is not an FTL boundary.'}</p>
-      <ul class="key"><li><i></i>${isFtl ? 'FTL boundary (HMDA sheet)' : src === 'oc' ? 'Lake outline (OpenCity)' : 'Lake outline'}</li>${isFtl ? '<li><i class="bund"></i>Bund</li>' : ''}</ul>` });
+      <ul class="key no-print"><li><i></i>${isFtl ? 'FTL boundary (HMDA sheet)' : src === 'oc' ? 'Lake outline (OpenCity)' : 'Lake outline'}</li>${isFtl ? '<li><i class="bund"></i>Bund</li>' : ''}</ul>` });
 
-    if (f) out.push({ key: 'sheet', html: `<p class="eyebrow">FTL sheet</p>${f.lv ? big(f.lv.toFixed(2), 'm, full tank level') : ''}
+    if (f) out.push({ key: 'sheet', noPrint: true, html: `<p class="eyebrow">FTL sheet</p>${f.lv ? big(f.lv.toFixed(2), 'm, full tank level') : ''}
       <ul class="rows">${row('HMDA lake ID', f.id)}${row('Surveyed on', dmy(f.sd))}${row('Full tank level', f.lv ? `${f.lv.toFixed(2)} m` : '')}
         ${row('Area printed on the sheet', f.ash ? `${f.ash.toFixed(1)} acres` : '')}${row('Area of the outline on this map', f.a ? `${f.a.toFixed(1)} acres` : '')}
         ${row('Bund length printed on the sheet', f.bs ? `${n0(f.bs)} m` : '')}
@@ -142,19 +168,20 @@ export function createStory({ map, S, ctx, hooks }) {
       const tiles = [roof.n_buildings ? tile(n0(roof.n_buildings), 'buildings (Overture Maps)') : '',
         !F.o ? tile(`${n0(F.rk)} km`, 'of roads (OpenStreetMap)') : '',
         !F.o && F.t != null ? tile(`${F.t.toFixed(0)}%`, 'under trees 1 m or taller (Meta and WRI canopy height)') : ''].join('');
-      out.push({ key: 'onland', html: `<p class="eyebrow">Built-up</p>${big(pct(tot, F.ca), 'of that land is built-up')}
-        <p class="cap">${area(tot)} of the ${area(F.ca)}, by July 2026</p>
-        ${chart(F.b, 'Built-up')}${BUILT_KEY}
+      out.push({ key: 'onland', html: `<p class="eyebrow">Built-up</p>
+        <ul class="tiles two">${F.la ? tile(pct(sum(F.l), F.la), 'of the lake area shows as built-up') : ''}${tile(pct(tot, F.ca), 'of the catchment is built-up')}</ul>
+        <p class="cap">In the catchment: ${area(tot)} of the ${area(F.ca)}, by July 2026</p>
+        ${chart(F.b, 'Built-up in the catchment')}${BUILT_KEY}
         <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red.</p>
         ${tiles ? `<ul class="tiles">${tiles}</ul>` : ''}
         <p class="note">${BUILT_NOTE}${F.ba ? ` ${area(F.ba)} of it has an assumed year, not a measured one.` : ''}</p>` }); }
 
     if (F && F.la) { const tot = sum(F.l), [tv, tu] = areaW(tot);
       out.push({ key: 'inside', html: `<p class="eyebrow">Lake area</p>${big(tv, tu)}
-        <p class="cap">${pct(tot, F.la)} of the ${area(F.la)} inside the ${outline} shows as built-up by July 2026</p>
-        ${tot ? chart(F.l, 'Built-up') : ''}
-        ${F.tl != null ? `<ul class="tiles">${tile(`${F.tl.toFixed(0)}%`, `of the area inside the ${outline} is under trees 1 m or taller`)}</ul>` : ''}
-        <p class="note">Counted from satellite data in 10 m squares (30 m before 2016), so a square on the edge can be counted by mistake. This is not a survey of buildings.${isFtl ? '' : ' The outline is not an FTL boundary.'} The map shows a satellite picture for this step.</p>` }); }
+        <p class="cap">${pct(tot, F.la)} of the ${area(F.la)} inside the ${ext} shows as built-up by July 2026</p>
+        ${tot ? chart(F.l, 'Built-up inside the lake area') : ''}
+        ${F.tl != null ? `<ul class="tiles"><li><b>${F.tl.toFixed(0)}%</b><span>of the area inside the ${ext} is under trees 1 m or taller</span></li></ul>` : ''}
+        <p class="note">${EDGE_NOTE}${isFtl ? '' : '<span class="no-print"> The outline is not an FTL boundary.</span>'}</p>` }); }
 
     out.push({ key: 'rain', html: `<div id="s-rain"></div>${weatherLink}<hr><div id="s-harvest"></div>${rainNote}` });
 
@@ -172,64 +199,84 @@ export function createStory({ map, S, ctx, hooks }) {
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
       <div class="acts"><button type="button" class="btn ink" data-act="pdf">Download this story as a PDF</button>${sheetBtn}
         <button type="button" class="btn" data-act="back">Start again</button></div>
-      <p class="note"><b>Sources.</b> ${isFtl ? 'Lake outline and bund: HMDA FTL sheet.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana.</p>` });
+      <p class="note"><b>Sources.</b> ${isFtl ? '<span class="no-print">Lake outline and bund: HMDA FTL sheet.</span><span class="print-only">Lake extent: HMDA.</span>' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana.</p>
+      <p class="note print-only"><b>Disclaimer.</b> ${DISCLAIMER}</p>` });
     return out;
   }
 
   // ---------------- the map follows the story ----------------
-  const pad = () => (phone() ? { top: 90, bottom: Math.round(innerHeight * 0.42), left: 24, right: 24 } : { top: 50, bottom: 50, left: 500, right: 50 });
-  const fit = (bb, maxZoom = 16, dur = 1600) => { if (bb) map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad(), maxZoom, duration: first ? 0 : dur }); };
+  const pad = () => (phone() ? { top: 90, bottom: Math.round(innerHeight * 0.5), left: 24, right: 24 } : { top: 50, bottom: 50, left: 500, right: 50 });
+  // every move also sets the tilt: flat, unless the card asks for a tilt or the person turned on 3D
+  const fit = (bb, maxZoom = 16, dur = 1600, pitch = 0) => { if (!bb) return;
+    const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad(), maxZoom });
+    if (cam) map.easeTo({ ...cam, ...(ctx.is3D() ? {} : { pitch, bearing: 0 }), duration: first ? 0 : dur }); };
   const lakeBox = () => F?.bb || n.bbox, catchBox = () => n.bbox || F?.bb;
   const wayDown = () => { const c = F?.c, b = catchBox(); const pts = [c || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], ...(n.outlet ? [[n.outlet.lon, n.outlet.lat]] : [])];
     return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]; };
   function view(k) {
+    if (k === 'c-xlake' && ex.lake) return fit(L[ex.lake].bb, 15.5);
+    if (k === 'c-xcatch' && ex.catch) return fit(ctx.catchBox(ex.catch), 14.5, 1600, 50);
     if (k.startsWith('c-') || !n) return fit(HMDA_EXTENT);
     if (k === 'lake' || k === 'sheet' || k === 'inside') return fit(lakeBox());
     if (k === 'goes') return fit(wayDown(), 14);
     if (k === 'river' && n.outlet) return map.flyTo({ center: [n.outlet.lon, n.outlet.lat], zoom: 14, padding: pad(), duration: first ? 0 : 1600 });
     return fit(catchBox(), 15);
   }
-  const BUILT_ON = ['onland', 'inside', 'c-built'];
+  const BUILT_ON = ['onland', 'inside', 'c-inlakes', 'c-built'], BUILT_FULL = ['c-xlake', 'c-xcatch'];
+  // Built-up is put on the map only once the map has stopped moving and its pieces for this view are in: drawn from
+  // the coarse pieces of a wider view it shows as rings, not squares.
+  let builtWait = null;
   function paintStep(i) {                       // built-up land on the map up to five-year step i (-1: none)
     if (i === shownStep) return; shownStep = i;
-    showBuilt(map, i, builtOpacity);
     if (i >= 0) $('yr-n').textContent = BUILT_STEPS[i];
     document.querySelectorAll('.fig .bar').forEach((g) => g.classList.toggle('off', +g.dataset.i > i && i >= 0));
+    clearInterval(builtWait);
+    const ready = () => !map.isMoving() && map.isSourceLoaded('built');
+    if (i < 0 || ready()) return showBuilt(map, i, builtOpacity);
+    showBuilt(map, -1);
+    builtWait = setInterval(() => { if (ready()) { clearInterval(builtWait); showBuilt(map, shownStep, builtOpacity); } }, 150);
   }
-  function look(k) {                            // what the map shows for one card
-    // the satellite picture for the lake-area card; otherwise the base map the person chose under Layers
-    setBase(map, k === 'inside' ? 'satellite' : chosenBase(), false);
+  function look(k) {                            // what the map shows for one card: only what that card is about
+    setBase(map, chosenBase(), false);
+    const inLake = ['inside', 'c-xlake', 'c-inlakes'].includes(k);
     lakeLook(map, {
-      lakeFill: k === 'inside' ? 0.12 : 0.9,
+      lakeFill: inLake ? 0.12 : 0.9,             // built-up inside a lake must show through the lake's blue
       catchFill: k === 'land' || k === 'end' ? 0.3 : k === 'elev' || k === 'drains' ? 0 : 0.1,
       drains: !['lake', 'sheet', 'land', 'elev'].includes(k),
       allDrains: k === 'c-drains' || hooks.allStreams(),
-      allCatch: k === 'c-lakes' || hooks.allCatch(),
     });
+    if (kind === 'city') markLake(map, k === 'c-xlake' ? ex.lake : k === 'c-xcatch' ? ex.catch : null, k === 'c-xcatch');
     showRelief(map, ['elev', 'drains', 'c-elev', 'c-drains'].includes(k), kind === 'lake');
-    const b = BUILT_ON.includes(k);
-    builtOpacity = k === 'inside' ? 0.6 : 0.92;          // over the satellite picture the ground must show through
+    const b = BUILT_ON.includes(k), full = BUILT_FULL.includes(k);
     shownStep = -2;
-    if (!b) paintStep(-1);
+    paintStep(full ? BUILT_STEPS.length - 1 : -1);
     $('yr').hidden = !b;
   }
   function go(i) {
     if (i === cur) return; cur = i;
     document.querySelectorAll('#dots i').forEach((el, k) => el.classList.toggle('on', k <= i));
+    document.querySelectorAll('#steps .step').forEach((el, k) => { el.classList.toggle('on', k === i); if (k === i) el.scrollTop = 0; });
     look(steps[i].key); view(steps[i].key);
+  }
+  // each step's stretch of the page: its start (y) and length; the built-up steps are longer, for the years
+  let spans = [];
+  function layout() {
+    const unit = Math.round(innerHeight * 0.75);
+    let y = 0;
+    spans = steps.map((s) => { const len = unit * (BUILT_ON.includes(s.key) ? 2.4 : 1), o = { y, len }; y += len; return o; });
+    $('scroller').style.height = `${y + innerHeight - unit + 40}px`;
+    document.querySelectorAll('#steps .step').forEach((el, k) => { el.dataset.y = spans[k].y; el.dataset.len = spans[k].len; });
   }
   function onScroll() {
     if (!steps.length) return;
-    const line = innerHeight * (phone() ? 0.8 : 0.4), els = document.querySelectorAll('#steps .step');
     let i = 0;
-    els.forEach((el, k) => { if (el.getBoundingClientRect().top < line) i = k; });
+    spans.forEach((s, k) => { if (scrollY + 1 >= s.y) i = k; });
     go(i);
-    if (BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this card
-      const r = els[i].getBoundingClientRect();
-      const pr = Math.min(1, Math.max(0, (line - r.top) / (r.height * 0.75)));
+    if (BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this step
+      const pr = Math.min(1, Math.max(0, (scrollY - spans[i].y) / (spans[i].len * 0.8)));
       paintStep(Math.round(pr * (BUILT_STEPS.length - 1)));
     }
-    $('more').hidden = i >= steps.length - 1 || innerHeight + scrollY > document.documentElement.scrollHeight - innerHeight * 0.5;
+    $('more').hidden = i >= steps.length - 1;
   }
 
   // ---------------- drawing a view ----------------
@@ -237,7 +284,8 @@ export function createStory({ map, S, ctx, hooks }) {
     $('search-home').append($('search-box'));                 // the search box outlives the cards
     kind = k; steps = list; cur = -1; shownStep = -2;
     document.body.classList.toggle('story', kind === 'lake');
-    $('steps').innerHTML = steps.map((s, i) => `<section class="step" data-i="${i}" data-k="${s.key}">${s.html}</section>`).join('');
+    $('steps').innerHTML = steps.map((s, i) => `<section class="step${s.noPrint ? ' no-print' : ''}" data-i="${i}" data-k="${s.key}">${s.html}</section>`).join('');
+    layout();
     $('dots').innerHTML = steps.map(() => '<i></i>').join('');
     $('bar-name').innerHTML = kind === 'lake' ? `<small>${esc(eyebrow)}</small>${esc(title)}` : '';
     $('pr-title').textContent = title || '';
@@ -249,18 +297,17 @@ export function createStory({ map, S, ctx, hooks }) {
     first = false;
     veil();
   }
-  // a story waits for its map: everything is greyed out under a "Loading the map" note until the pieces for the
-  // first view are in (the hidden story layers too), or 15 seconds have passed
-  // (the map's own "idle" signal is not used: a lake's moving flow line keeps the map busy for ever)
+  // The page opens as soon as the lakes are drawn (8 seconds at most). The heavy layers (ground colours, built-up)
+  // go on loading behind while the first cards are read; the small "Loading the map" note covers them.
   let veilTimer = null;
   function veil() {
     const v = $('veil'), t0 = Date.now(); let ok = 0;
     clearInterval(veilTimer);
     v.hidden = false;
     veilTimer = setInterval(() => {
-      ok = !map.isMoving() && map.areTilesLoaded() ? ok + 1 : 0;
-      if ((ok >= 3 && Date.now() - t0 > 1000) || Date.now() - t0 > 15000) { clearInterval(veilTimer); v.hidden = true; }
-    }, 250);
+      ok = map.getSource('lk') && map.isSourceLoaded('lk') && !map.isMoving() ? ok + 1 : 0;
+      if ((ok >= 2 && Date.now() - t0 > 500) || Date.now() - t0 > 8000) { clearInterval(veilTimer); v.hidden = true; }
+    }, 200);
   }
   function rain(series, roofM2, buildings, scope) {
     const h = $('s-harvest');
@@ -288,7 +335,7 @@ export function createStory({ map, S, ctx, hooks }) {
     look('end');
     const bb = catchBox();
     map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 40, maxZoom: 15, duration: 0 });
-    const restore = () => { const i = Math.max(cur, 0); cur = -1; go(i); };
+    const restore = () => { cur = -1; onScroll(); };
     let done = false;
     const snap = () => { if (done) return; done = true;
       map.once('render', () => { try { $('pr-map').src = map.getCanvas().toDataURL('image/png'); } catch { $('pr-map').removeAttribute('src'); }
@@ -300,18 +347,22 @@ export function createStory({ map, S, ctx, hooks }) {
 
   // ---------------- wiring ----------------
   addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
-  map.once('load', () => { if (steps.length) { first = true; const i = Math.max(cur, 0); cur = -1; go(i); first = false; } });
+  addEventListener('resize', () => { if (steps.length) { layout(); onScroll(); } });
+  map.once('load', () => { if (steps.length) { first = true; cur = -1; onScroll(); first = false; } });
   $('back').addEventListener('click', () => hooks.back());
-  $('more-btn').addEventListener('click', () => {
-    const el = document.querySelectorAll('#steps .step')[Math.min(cur + 1, steps.length - 1)];
-    if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight * (phone() ? 0.5 : 0.25), behavior: 'smooth' });
-  });
+  $('more-btn').addEventListener('click', () => { const s = spans[Math.min(cur + 1, steps.length - 1)]; if (s) scrollTo({ top: s.y + 2, behavior: 'smooth' }); });
   $('steps').addEventListener('click', (e) => {
     const t = e.target.closest('[data-act], [data-lake]'); if (!t) return;
     if (t.dataset.lake) return hooks.openLake(t.dataset.lake);
     const a = t.dataset.act;
     if (a === 'pdf') pdf(); else if (a === 'back') hooks.back(); else if (a === 'locate') hooks.locate();
+    else if (a === 'again') {                    // another example, in the same card
+      const k = steps[cur].key, lk = k === 'c-xlake';
+      const pool = (lk ? EX_LAKES : EX_CATCH).filter((id) => id !== (lk ? ex.lake : ex.catch));
+      if (pool.length) { if (lk) ex.lake = pick(pool); else ex.catch = pick(pool); }
+      document.querySelector(`#steps .step[data-k="${k}"]`).innerHTML = lk ? exLake() : exCatch();
+      look(k); view(k);
+    }
     else if (a === 'top') { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('ps-input')?.focus({ preventScroll: true }), 600); }
   });
   // say so while pieces of the map are still loading (after a short wait, so quick loads show nothing)

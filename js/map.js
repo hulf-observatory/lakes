@@ -222,6 +222,13 @@ export function clearHighlight(map) {
   map.getSource('outlet').setData({ type: 'FeatureCollection', features: [] });
 }
 
+// the main page's example lake: its outline, and for a catchment example the catchment too
+export function markLake(map, id, withCatch = false) {
+  const f = id ? ['==', ['get', 'lake_id'], id] : NONE;
+  map.setFilter('lake-sel', f);
+  map.setFilter('catch-sel-fill', id && withCatch ? f : NONE);
+  map.setFilter('catch-sel-line', id && withCatch ? f : NONE);
+}
 export function setPoint(map, lngLat) {
   map.getSource('point').setData({ type: 'FeatureCollection', features: lngLat ? [{ type: 'Feature', properties: {},
     geometry: { type: 'Point', coordinates: lngLat } }] : [] });

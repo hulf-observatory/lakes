@@ -24,19 +24,25 @@ Fully static, no build step, no database. Restyled to the observatory design sys
 
 The map fills the page, cards float over it at the side and the page scrolls (`js/story.js`).
 
-- **Main page** (`/lakes/`) is HMDA's story: search and the lakes, elevation, drains, built-up growth (added to the
-  map five years at a time, in reds), rain, rooftop harvest. The map follows each card.
-- **A lake** (`?lake=<id>`) opens as its own dark-framed view with the same flow: the lake, its FTL sheet (where HMDA
-  has one, with a link to HMDA's own PDF), catchment, elevation (FABDEM colours), drains, built-up in the catchment,
-  built-up inside the lake area (on a satellite picture), rain and harvest, downstream, outlet, and "Download this
-  story as a PDF" (the browser's print, with a picture of the map). **Start again** (or the browser's Back) closes it.
+- **One card stays in place** and changes as the page scrolls (`js/story.js`): each step owns a stretch of the
+  page's height and the step that holds the scroll position is shown. Each step shows only its own layers.
+- **Main page** (`/lakes/`), in order: search and lakes (lakes only on the map) · rain · rooftop harvest · how it
+  works (elevation, drains) · built-up inside a lake (an example picked at random from lakes whose lake area is half
+  or more built-up, "Another lake" picks again) · built-up inside all lake areas · built-up in a catchment (a random
+  example, 60% or more built-up, seen at a tilt) · built-up in all catchments, by year.
+- **A lake** (`?lake=<id>`) opens as its own dark-framed view: the lake, its FTL sheet (with a link to HMDA's own
+  PDF), catchment, elevation, drains, built-up (two figures: lake area and catchment), lake area, rain and harvest,
+  downstream, outlet, download. No satellite picture. **Start again** (or the browser's Back) closes it.
+- **Print** ("Download this story as a PDF", the browser's print): says "lake extent", leaves out the FTL sheet
+  card and the words FTL and bund, and ends with a disclaimer.
 - Plain scrolling anywhere, over the map too, moves the story. The map can still be moved: drag to pan, Cmd or Ctrl +
   scroll to zoom, two fingers on a phone (MapLibre's `cooperativeGestures`); the next card puts the view back.
+- The page opens as soon as the lakes are drawn; ground colours and built-up load behind. Program files are
+  fetched together (`modulepreload` in `index.html`).
+- Card titles and buttons use the standard terms of `observatory-work/DESIGN-SYSTEM.md` section 9a.
 - Built-up is one layer drawn by the graphics card: each piece of the year picture is rewritten once as "heights"
   (`builtyear://` in `js/map.js`) and a `color-relief` layer colours the steps reached so far, so changing the year
   loads nothing. Ground colours stop at HMDA on the main page; in a lake's story they cover the whole catchment.
-- The main page's Lakes card draws every catchment outline; its Drains card adds network figures worked out in the
-  browser from `graph.json` (`networkStats` in `js/network.js`).
 - Opening a story greys the page out under "Loading the map" until the first view's tiles are in (15 s at most).
 - Card titles and buttons use the standard terms of `observatory-work/DESIGN-SYSTEM.md` section 9a.
 - The built-up, roads, trees, ground and FTL-sheet figures come from `story.json`. Without it those cards are left

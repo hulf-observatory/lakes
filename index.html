@@ -12,6 +12,16 @@
 <link rel="stylesheet" href="css/style.css">
 <!-- visit counter: page, referring site, country; no cookies, no IP addresses (live-feed/visits.js) -->
 <script src="https://api.urbanobservatory.in/visits.js" defer></script>
+<!-- fetch the program files together, not one after another -->
+<link rel="modulepreload" href="js/main.js">
+<link rel="modulepreload" href="js/map.js">
+<link rel="modulepreload" href="js/network.js">
+<link rel="modulepreload" href="js/rain.js">
+<link rel="modulepreload" href="js/grid.js">
+<link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/place-search.js">
+<link rel="modulepreload" href="js/panel.js">
+<link rel="modulepreload" href="config.js">
 </head>
 <body>
 
@@ -94,6 +104,7 @@
   </div>
   <div class="print-only print-head"><h1 id="pr-title"></h1><p id="pr-sub"></p><img id="pr-map" alt="Map of the lake and the land that feeds it"></div>
   <div id="steps"></div>
+  <div id="scroller" aria-hidden="true"></div>
 </main>
 <!-- the search box lives in the first card of the main page; it waits here while a lake's story is open -->
 <div id="search-home" hidden>
