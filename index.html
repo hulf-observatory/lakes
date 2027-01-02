@@ -19,6 +19,7 @@
 <link rel="modulepreload" href="js/rain.js">
 <link rel="modulepreload" href="js/grid.js">
 <link rel="modulepreload" href="js/story.js">
+<link rel="modulepreload" href="js/pdf-box.js">
 <link rel="modulepreload" href="js/place-search.js">
 <link rel="modulepreload" href="js/panel.js">
 <link rel="modulepreload" href="config.js">
@@ -162,6 +163,19 @@
   </div>
 </div>
 
+<!-- the emailed factsheet link: this box covers the page while the PDF is made and downloads (js/pdf-box.js) -->
+<div id="pdfbox" role="dialog" aria-modal="true" aria-labelledby="pdfbox-title" data-state="building" hidden>
+  <div class="card">
+    <p class="eyebrow">Lake factsheet</p>
+    <h2 id="pdfbox-title">Building your PDF</h2>
+    <p id="pdfbox-lake"></p>
+    <div class="bar"></div>
+    <p id="pdfbox-step" role="status">Getting the lake's figures</p>
+    <p id="pdfbox-text">It takes a few seconds, longer on a slow connection, and downloads by itself. Please keep this page open.</p>
+    <div class="acts"><button type="button" class="btn ink" id="pdfbox-save">Download the PDF</button><button type="button" class="btn ink" id="pdfbox-again">Try again</button></div>
+  </div>
+</div>
+<script>if (/^#pdf=/.test(location.hash)) document.getElementById('pdfbox').hidden = false;</script>
 <div id="loader"><p id="loader-text">Loading</p><div id="loader-bar"><i></i></div></div>
 
 <script src="vendor/maplibre-gl.js"></script>

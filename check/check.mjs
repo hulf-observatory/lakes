@@ -172,14 +172,14 @@ await open('?lake=oc_54856_2783');
 expect('part-inside message', (await card('lake')).includes('Only 61% of this lake'), (await card('lake')).slice(0, 200));
 expect('part-inside built-up', (await card('onland')).includes('of the catchment inside HMDA is built-up'), (await card('onland')).slice(0, 160));
 
-// 4c. the emailed link: the story starts with the PDF card, and the address loses the token.
-// The token here is made up: our server's answer (whose link it is) is given by the check itself.
-await open(`?lake=ftl_2876#pdf=${'x'.repeat(32)}`);
-expect('pdf card first', (await cards()).startsWith('pdf,lake,') && await evaluate("location.search === '?lake=ftl_2876' && !location.hash.includes('pdf')"), await cards());
-// the PDF: made on the device, a real file (the download itself is caught here)
-await evaluate("(() => { const oc = URL.createObjectURL; URL.createObjectURL = (b) => { window.__pdf = b; return oc.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__pdfName = this.download; }; const f = window.fetch; window.fetch = (u, o) => (String(u).endsWith('/for') ? Promise.resolve(new Response(JSON.stringify({ lake: 'ftl_2876', email: 'check@example.org' }))) : f(u, o)); document.querySelector('[data-act=pdf]').click(); })()");
-for (let i = 0; i < 40 && !(await evaluate('!!window.__pdf')); i++) await sleep(500);
-expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-factsheet.pdf' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
+// 4c. the emailed link: only the "Building your PDF" box, the PDF downloads by itself, and the address loses the token.
+// The token here is made up: our server's answer (whose link it is) is given by the check itself, set before the page opens.
+const early = await send('Page.addScriptToEvaluateOnNewDocument', { source: "{ const oc = URL.createObjectURL; URL.createObjectURL = (b) => { if (b.type === 'application/pdf') window.__pdf = b; return oc.call(URL, b); }; const ck = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) window.__pdfName = this.download; else ck.call(this); }; const f = window.fetch; window.fetch = (u, o) => (String(u).endsWith('/for') ? Promise.resolve(new Response(JSON.stringify({ lake: 'ftl_2876', email: 'check@example.org' }))) : f(u, o)); }" });
+await open(`?lake=ftl_2876&pdf=1#pdf=${'x'.repeat(32)}`);
+expect('pdf box covers the page', await evaluate("document.elementFromPoint(innerWidth / 2, innerHeight / 2).closest('#pdfbox') !== null && !location.hash.includes('pdf')"), 'box');
+for (let i = 0; i < 80 && !(await evaluate('!!window.__pdfName')); i++) await sleep(500);
+expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-factsheet.pdf' && document.getElementById('pdfbox').dataset.state === 'done' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
+await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: early.identifier });
 
 // 5. a spot: the map click path (grid lookup → lake)
 await open('?pt=78.4500,17.4200');

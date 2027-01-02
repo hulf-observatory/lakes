@@ -16,6 +16,7 @@ import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
 import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, showTrees, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
 import { lakeName, nameSource } from './network.js';
 import { rainSection, harvestSection } from './panel.js';
+import * as box from './pdf-box.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = () => matchMedia('(max-width: 767px)').matches;
@@ -41,15 +42,8 @@ const EDGE_NOTE = 'Counted from satellite data in 10 m squares (30 m before 2016
 // the request form opens with these layers ticked (ids from the data site's layers.json; the form takes 5 at most)
 // the house arrow (site/src/components/ui/Arrow.jsx): drawn, never the typed character, which each font draws differently
 const ARROW = '<svg class="arw" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9 L9 3 M4.5 3 H9 V7.5"/></svg>';
-// the lake factsheet (the story on one PDF page) is asked for in the same form; the emailed link opens the lake with #pdf=<the link's token>, and
-// only then does the story carry the Download button (for that lake only). The address loses the token at once, so it is
-// not shared on. With the token the page asks our server whose link it is, for the small line at the foot of the PDF.
+// the lake factsheet (the story on one PDF page) is asked for in the same form; the emailed link makes it (js/pdf-box.js)
 const PDF_FORM = 'https://hyderabad.urbanobservatory.in/data/request/?lake=';
-const PDF_TOKEN = location.hash.match(/^#pdf=([A-Za-z0-9_-]{20,64})$/)?.[1] || '';
-const PDF_FOR = PDF_TOKEN ? new URLSearchParams(location.search).get('lake') : null;
-if (PDF_TOKEN) history.replaceState(null, '', location.pathname + location.search);
-// local preview: ?api=local talks to the server running on this computer
-const PDF_API = `${/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]api=local\b/.test(location.search) ? 'http://127.0.0.1:8091' : 'https://api.urbanobservatory.in'}/contribute/data/get/`;
 const DATA_FORM = 'https://hyderabad.urbanobservatory.in/data/request/?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain';
 const DISCLAIMER ='This page is made by the Hyderabad Urban Observatory from public data and is for information only. It is not an official or legal record and must not be used to decide ownership, boundaries or encroachment. The lake extent, the catchment and the flow paths are worked out from published maps and elevation models and can be wrong. Built-up land is read from satellite data in 10 m and 30 m squares and can be wrong, most of all at the edges. For the official lake map, see HMDA (lakes.hmda.gov.in).';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -156,11 +150,6 @@ export function createStory({ map, S, ctx, hooks }) {
     const where = f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '';
     const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF)${ARROW}</a>` : '';
 
-    if (PDF_FOR === id) out.push({ key: 'pdf', noPrint: true, html: `<p class="eyebrow">Your lake factsheet</p><h2>${name}</h2>
-      <p>The page is made on your device, with the latest rain. It can take up to 20 seconds. Your email address is printed in small letters at the bottom.</p>
-      <div class="acts"><button type="button" class="btn ink" data-act="pdf">Download the PDF</button></div>
-      <p class="note">Scroll on for the lake's story.</p>` });
-
     out.push({ key: 'lake', html: `<p class="eyebrow">${spot ? 'Rain falling here flows into' : 'Lake'}</p><h2>${name}</h2>
       ${part ? `<p class="part">${part}</p>` : ''}
       <p>${where ? `In ${esc(where)}. ` : ''}${lakeHa ? `<span class="no-print">${isFtl ? 'At full tank level its water covers' : 'Its outline on the map covers'}</span><span class="print-only">The lake extent covers</span> <b>${area(lakeHa)}</b>.` : ''}</p>
@@ -239,8 +228,7 @@ export function createStory({ map, S, ctx, hooks }) {
       <ul class="key"><li><i class="dot"></i>River confluence</li></ul>` });
 
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
-      <div class="acts">${PDF_FOR === id ? '<button type="button" class="btn ink" data-act="pdf">Download the PDF</button>'
-        : `<a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF)${ARROW}</a>`}${sheetBtn}
+      <div class="acts"><a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF)${ARROW}</a>${sheetBtn}
         <button type="button" class="btn" data-act="back">Start again</button></div>
       <div class="no-print getdata"><p class="eyebrow">Get the data</p>
         <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers${ARROW}</a></div>
@@ -263,7 +251,7 @@ export function createStory({ map, S, ctx, hooks }) {
     if (k === 'c-xlake' && ex.lake) return fit(L[ex.lake].bb, 15.5);
     if (k === 'c-xcatch' && ex.catch) return fit(ctx.catchBox(ex.catch), 14.5, 1600, 50);
     if (k.startsWith('c-') || !n) return fit(HMDA_EXTENT);
-    if (k === 'pdf' || k === 'lake' || k === 'sheet' || k === 'inside') return fit(lakeBox());
+    if (k === 'lake' || k === 'sheet' || k === 'inside') return fit(lakeBox());
     if (k === 'goes') return fit(wayDown(), 14);
     if (k === 'river' && n.outlet) return map.flyTo({ center: [n.outlet.lon, n.outlet.lat], zoom: 14, padding: pad(), duration: first ? 0 : 1600 });
     return fit(catchBox(), 15);
@@ -288,7 +276,7 @@ export function createStory({ map, S, ctx, hooks }) {
     lakeLook(map, {
       lakeFill: inLake ? 0.12 : 0.9,             // built-up inside a lake must show through the lake's blue
       catchFill: k === 'land' || k === 'end' ? 0.3 : k === 'elev' || k === 'drains' || k === 'trees' ? 0 : 0.1,
-      drains: !['pdf', 'lake', 'sheet', 'land', 'elev', 'trees'].includes(k),
+      drains: !['lake', 'sheet', 'land', 'elev', 'trees'].includes(k),
       allDrains: k === 'c-drains' || hooks.allStreams(),
     });
     if (kind === 'city') markLake(map, k === 'c-xlake' ? ex.lake : k === 'c-xcatch' ? ex.catch : null, k === 'c-xcatch');
@@ -395,12 +383,14 @@ export function createStory({ map, S, ctx, hooks }) {
     draw('city', citySteps(spot), { title: 'Hyderabad\u2019s lakes' });
     rain(ctx.hmdaSeries(), ctx.totals?.roof_m2, ctx.totals?.buildings, 'hmda');
   }
+  let made = false;                              // the PDF of the emailed link, once
   function lake(net, series, spot) {
     n = net; F = S?.lakes?.[n.id] || null;
     if (F?.e && F.e[0] != null) { addStoryLayers(map); setReliefRange(map, F.e); }
     draw('lake', lakeSteps(spot), { eyebrow: 'Lake', title: lakeName(n.id) });
     const roof = ctx.roof.lake_catchment?.[n.id] || {};
     rain(series, F?.ci < 1 ? 0 : roof.total_roof_m2 || 0, roof.n_buildings || 0, 'lake', F?.ci != null);
+    if (box.PDF_FOR === n.id && !made) { made = true; box.name(lakeName(n.id)); pdf(); }
   }
 
   // ---------------- PDF: one designed A4 page, made here on the device (js/pdf.js) ----------------
@@ -444,24 +434,18 @@ export function createStory({ map, S, ctx, hooks }) {
       sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
       disclaimer: DISCLAIMER, url: `https://hyderabad.urbanobservatory.in/lakes/?lake=${encodeURIComponent(id)}`, sheetUrl: f?.pdf || '' };
   }
-  const mapReady = new Promise((res) => { if (map.loaded()) res(); else { map.once('idle', res); setTimeout(res, 10000); } });
-  let making = false;
-  async function pdf(btn) {
-    if (kind !== 'lake' || making) return;
-    making = true;
-    const label = btn?.textContent; if (btn) { btn.textContent = 'Making the PDF…'; btn.disabled = true; }
-    let sorry = 'The PDF could not be made. Please try again.';
-    document.querySelectorAll('#steps .pdf-sorry').forEach((x) => x.remove());
+  const mapReady = new Promise((res) => { if (map.loaded()) res(); else { map.once('idle', res); setTimeout(res, 20000); } });
+  async function pdf() {                         // once, for the lake of the emailed link; pdf-box.js shows how it goes
     try {
-      const r = await fetch(`${PDF_API}${PDF_TOKEN}/for`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-      if (r.status === 404) sorry = `This link has expired. <a href="${PDF_FORM}${encodeURIComponent(n.id)}">Ask for the factsheet again</a>.`;
-      const who = r.ok ? await r.json() : null;
-      if (!who || who.lake !== n.id) throw new Error(`whose link: ${r.status}`);
+      const email = await box.forWhom();
+      if (!email) return;                        // the box already says why
       const { drawPage, pagePdf } = await import('./pdf.js');
-      const d = pdfData(); d.forWhom = who.email;
+      const d = pdfData(); d.forWhom = email;
+      map.resize(); map.setPixelRatio(1.5);      // the same picture, 1800 px wide, on every device
       // browsers stop drawing a page whose tab is not in front: wait until the person is back
       if (document.hidden) await new Promise((res) => document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); res(); } }));
-      await mapReady;                            // pressed while the page is still opening: the map would be caught half way
+      box.say('Drawing the map');
+      await mapReady;                            // the page is still opening: the map would be caught half way
       map.stop();
       // the map: the lake and the land that feeds it, framed so that it fits the picture on the page (180 mm wide, 46 to 84 mm high)
       look('end');
@@ -473,16 +457,14 @@ export function createStory({ map, S, ctx, hooks }) {
         const snap = () => { if (done) return; done = true;
           const grab = () => { try { const c = document.createElement('canvas'), m = map.getCanvas(); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); res(c); } catch { res(null); } };
           map.once('render', grab); map.triggerRepaint(); setTimeout(() => { if (!d.map) res(null); }, 4000); };
-        map.once('idle', snap); setTimeout(snap, 7000); });          // slow pieces: take what is there
+        map.once('idle', snap); setTimeout(snap, 15000); });          // slow pieces: take what is there
       if (!d.map) throw new Error('the map picture was not drawn');       // never a page with an empty map
+      box.say('Putting the page together');
       const { canvas, links } = await drawPage(d, BUILT_REDS);
       const blob = await pagePdf(canvas, links, `${d.title} · Lake factsheet`);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = `${d.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'lake'}-lake-factsheet.pdf`;
-      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    } catch (e) { console.error(e); if (btn) btn.insertAdjacentHTML('afterend', `<span class="note pdf-sorry" role="status"> ${sorry}</span>`); }
-    if (btn) { btn.textContent = label; btn.disabled = false; }
-    making = false; cur = -1; onScroll();
+      box.done(blob, `${d.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'lake'}-lake-factsheet.pdf`);
+    } catch (e) { console.error(e); box.fail(); }
+    cur = -1; onScroll();
   }
 
   // ---------------- wiring ----------------
@@ -505,7 +487,7 @@ export function createStory({ map, S, ctx, hooks }) {
     const t = e.target.closest('[data-act], [data-lake]'); if (!t) return;
     if (t.dataset.lake) return hooks.openLake(t.dataset.lake);
     const a = t.dataset.act;
-    if (a === 'pdf') pdf(t); else if (a === 'back') hooks.back(); else if (a === 'locate') hooks.locate();
+    if (a === 'back') hooks.back(); else if (a === 'locate') hooks.locate();
     else if (a === 'again') {                    // another example, in the same card
       const k = steps[cur].key, lk = k === 'c-xlake';
       const pool = (lk ? EX_LAKES : EX_CATCH).filter((id) => id !== (lk ? ex.lake : ex.catch));
