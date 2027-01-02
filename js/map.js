@@ -12,21 +12,6 @@ const NONE_L = ['==', ['get', 'lake'], '__none__'];
 
 let vectorIds = [], rasterIds = [], labelAnchor, font = LABEL_FONT, base = 'light', userBase = 'light';
 let is3D = false;
-// the tapped lake's flow path: light dashes that slide downstream; people who ask for less motion get still arrows
-const STILL = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0],
-              [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
-let flowTimer = null, flowStep = 0;
-function flow(map, on) {
-  if (STILL || document.body.classList.contains('pdfboxed')) return;   // moving dashes never let the map settle, which the PDF waits for
-  clearInterval(flowTimer); flowTimer = null;
-  if (on) flowTimer = setInterval(() => {
-    if (document.hidden || !map.getLayer('path-flow')) return;
-    flowStep = (flowStep + 1) % DASH.length;
-    map.setPaintProperty('path-flow', 'line-dasharray', DASH[flowStep]);
-  }, 90);
-}
-
 const tryLS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
 
 async function fetchStyle() {
@@ -155,12 +140,11 @@ function addLayers(map, boundary, overlays) {
     paint: { 'line-color': C.w3, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 13, 1.6, 16, 3] } });
   add({ id: 'path-down', type: 'line', source: 'lk', 'source-layer': 'paths', filter: NONE_L, layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': C.w5, 'line-width': lw } });
-  if (STILL) add({ id: 'path-arrows', type: 'symbol', source: 'lk', 'source-layer': 'paths', filter: NONE_L,
+  // still arrows, pointing downstream. Not moving dashes: each change of a dash pattern makes MapLibre reload the
+  // source's tiles, so the map never finished loading while a lake was open (2 Jan 2027)
+  add({ id: 'path-arrows', type: 'symbol', source: 'lk', 'source-layer': 'paths', filter: NONE_L,
     layout: { 'symbol-placement': 'line', 'symbol-spacing': 90, 'icon-image': 'lk-arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.7, 15, 1],
               'icon-allow-overlap': true, 'icon-rotation-alignment': 'map' } });
-  else add({ id: 'path-flow', type: 'line', source: 'lk', 'source-layer': 'paths', filter: NONE_L, layout: { 'line-join': 'round' },
-    paint: { 'line-color': '#FFFFFF', 'line-opacity': 0.9, 'line-dasharray': DASH[0],
-             'line-width': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 13, 1.4, 16, 2] } });
   add({ id: 'lakes-up', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.w5, 'line-width': 0.8 } });
   add({ id: 'lakes-down', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.w5, 'line-width': 2.5 } });
   add({ id: 'lake-sel', type: 'line', source: 'lk', 'source-layer': 'lakes', filter: NONE, paint: { 'line-color': C.ink, 'line-width': 2.5 } });
@@ -199,10 +183,9 @@ export function highlight(map, n) {
   map.setFilter('lakes-down', inList('lake_id', n.down));
   map.setFilter('path-up', n.up.length ? ['in', ['get', 'lake'], ['literal', n.up]] : NONE_L);
   map.setFilter('path-down', ['in', ['get', 'lake'], ['literal', [n.id, ...n.down]]]);
-  // arrows or moving dashes only on the way down to the river; lakes outside this network are hidden, and the
+  // arrows only on the way down to the river; lakes outside this network are hidden, and the
   // upstream lakes keep their plain look (no extra outlines, no catchment of their own)
-  map.setFilter(STILL ? 'path-arrows' : 'path-flow', ['in', ['get', 'lake'], ['literal', [n.id, ...n.down]]]);
-  flow(map, true);
+  map.setFilter('path-arrows', ['in', ['get', 'lake'], ['literal', [n.id, ...n.down]]]);
   dim(map, [n.id, ...n.up, ...n.down]);
   map.getSource('outlet').setData({ type: 'FeatureCollection', features: n.outlet ? [{ type: 'Feature', properties: {},
     geometry: { type: 'Point', coordinates: [n.outlet.lon, n.outlet.lat] } }] : [] });
@@ -216,8 +199,7 @@ function dim(map, ids) {
 
 export function clearHighlight(map) {
   for (const id of ['lake-sel', 'catch-sel-fill', 'catch-sel-line', 'catch-up-fill', 'catch-up-line', 'lakes-up', 'lakes-down']) map.setFilter(id, NONE);
-  for (const id of ['streams-sel', 'path-up', 'path-down', STILL ? 'path-arrows' : 'path-flow']) map.setFilter(id, NONE_L);
-  flow(map, false);
+  for (const id of ['streams-sel', 'path-up', 'path-down', 'path-arrows']) map.setFilter(id, NONE_L);
   dim(map, null);
   map.getSource('outlet').setData({ type: 'FeatureCollection', features: [] });
 }
@@ -333,6 +315,11 @@ export function addStoryLayers(map) {
     minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom, bounds: BUILT.bounds, attribution: BUILT.attribution });
   BUILT_LAYERS.forEach(([id, lo, hi], k) => map.addLayer({ id, type: 'color-relief', source: 'built', ...(k ? { minzoom: 12 } : { maxzoom: 12 }),
     paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 350 }, 'color-relief-color': builtRamp(-1, lo, hi) } }, 'mask'));
+}
+// the lakes first: ground colours and built-up wait (hidden, so nothing of theirs is fetched) while a view opens
+export function holdHeavy(map, hold) {
+  if (!storyReady) return;
+  for (const id of ['relief', ...BUILT_LAYERS.map(([x]) => x)]) map.setLayoutProperty(id, 'visibility', hold ? 'none' : 'visible');
 }
 // green (low) to brown (high) between two heights; heights far outside them (the empty edge of the file) get no colour
 // `h` is either [low, high] (the colours are spread evenly between them) or five heights, one for each colour

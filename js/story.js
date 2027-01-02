@@ -13,7 +13,7 @@
 // above the switch says this.
 
 import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
-import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, showTrees, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
+import { setBase, chosenBase, addStoryLayers, holdHeavy, setReliefRange, showRelief, showBuilt, showTrees, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
 import { lakeName, nameSource } from './network.js';
 import { rainSection, harvestSection } from './panel.js';
 import * as box from './pdf-box.js';
@@ -361,15 +361,16 @@ export function createStory({ map, S, ctx, hooks }) {
     veil();
   }
   // The page opens as soon as the lakes are drawn (8 seconds at most). The heavy layers (ground colours, built-up)
-  // go on loading behind while the first cards are read; the small "Loading the map" note covers them.
+  // start only then, and load behind while the first cards are read; the small "Loading the map" note covers them.
   let veilTimer = null;
   function veil() {
     const v = $('veil'), t0 = Date.now(); let ok = 0;
     clearInterval(veilTimer);
-    v.hidden = false;
+    v.hidden = false; holdHeavy(map, true);
     veilTimer = setInterval(() => {
       ok = map.getSource('lk') && map.isSourceLoaded('lk') && !map.isMoving() ? ok + 1 : 0;
-      if ((ok >= 2 && Date.now() - t0 > 500) || Date.now() - t0 > 8000) { clearInterval(veilTimer); v.hidden = true; }
+      if ((ok >= 2 && Date.now() - t0 > 500) || Date.now() - t0 > 8000) { clearInterval(veilTimer); v.hidden = true;
+        if (!box.PDF_FOR) holdHeavy(map, false); }      // the PDF's map uses neither
     }, 200);
   }
   function rain(series, roofM2, buildings, scope, part = false) {

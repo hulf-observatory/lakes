@@ -181,6 +181,12 @@ for (let i = 0; i < 80 && !(await evaluate('!!window.__pdfName')); i++) await sl
 expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-factsheet.pdf' && document.getElementById('pdfbox').dataset.state === 'done' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
 await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: early.identifier });
 
+// 4d. a lake opened from the main page loads fully and the map comes to rest (moving dashes once kept it loading for ever)
+await open('?rest=1');
+await evaluate("window.__rest = null; history.pushState(null, '', '?lake=ftl_2308'); const t0 = performance.now(); window.__lakesMap.once('idle', () => { window.__rest = Math.round(performance.now() - t0); }); dispatchEvent(new PopStateEvent('popstate'))");
+for (let i = 0; i < 80 && (await evaluate('window.__rest')) === null; i++) await sleep(250);
+expect('the map comes to rest with a lake open', (await evaluate('window.__rest')) !== null && await evaluate("!!window.__lakesMap.getLayer('path-arrows')"), 'still loading after 20 s');
+
 // 5. a spot: the map click path (grid lookup → lake)
 await open('?pt=78.4500,17.4200');
 expect('spot', /flows (into|to)/i.test(await evaluate("document.querySelector('#steps .step .eyebrow').innerText")) || /Outside/.test(await evaluate("document.querySelector('#steps .step h2').innerText")), await cards());
