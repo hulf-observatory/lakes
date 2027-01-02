@@ -259,60 +259,69 @@ export function setExaggeration(map, v) { if (is3D) map.setTerrain({ source: 'de
 
 // ---- the story layers: ground height in colour, and built-up land added five years at a time ----
 // Both are read straight from the observatory's files on Source Cooperative (no tile server in between), and are
-// added when the first story opens, at opacity 0, so their pieces are already there when their card comes up.
+// added when the page opens, at opacity 0, so their pieces are already there when their card comes up.
+// Built-up is ONE layer drawn by the graphics card: each piece is rewritten once as a "height" picture whose height
+// is the year (year - 1980), and a colour-by-height layer paints it. Showing another year only changes the colours,
+// so nothing is fetched or redrawn by the page. (It used to be nine picture layers, each recoloured by the page.)
 export const BUILT_STEPS = BUILT.steps, BUILT_REDS = BUILT.reds;
-const stepOf = (yr) => BUILT.steps.findIndex((e) => yr <= e);
-let storyReady = false, builtArchive = null, blank = null, reliefOn = false, builtOn = false;
-// while a story's picture layers show, the land outside HMDA is plain white: they are empty outside the boundary
-const solidMask = (map) => map.setPaintProperty('mask', 'fill-opacity', reliefOn || builtOn ? 1 : 0.78);
-const decoded = new Map();                        // 'z/x/y' -> Promise<ImageData|null>, newest last
-function builtTile(z, x, y) {
-  const k = `${z}/${x}/${y}`;
-  if (decoded.has(k)) { const v = decoded.get(k); decoded.delete(k); decoded.set(k, v); return v; }
-  const pr = builtArchive.getZxy(z, x, y).then(async (t) => {
-    if (!t?.data) return null;
-    const bmp = await createImageBitmap(new Blob([t.data]));
-    const cv = Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
-    const g = cv.getContext('2d', { willReadFrequently: true });
-    g.drawImage(bmp, 0, 0);
-    return g.getImageData(0, 0, cv.width, cv.height);
-  }).catch(() => null);
-  decoded.set(k, pr);
-  while (decoded.size > 60) decoded.delete(decoded.keys().next().value);
-  return pr;
-}
+let storyReady = false, builtArchive = null, blank = null, reliefOn = false, builtOn = false, outside = false;
+// while a story's picture layers show, the land outside HMDA is plain white: they are empty outside the boundary.
+// `outside` (a lake whose catchment crosses the boundary) lifts the white so the ground colours show there too.
+const solidMask = (map) => map.setPaintProperty('mask', 'fill-opacity', reliefOn && outside ? 0 : reliefOn || builtOn ? 1 : 0.78);
 const toPng = (cv) => new Promise((res) => cv.toBlob((b) => b.arrayBuffer().then(res), 'image/png'));
-// builtstep://<step>/<z>/<x>/<y>: the squares first built in that five-year step, in its red (red channel = year - 1980)
-async function builtStepTile(params) {
-  const [i, z, x, y] = params.url.replace('builtstep://', '').split('/').map(Number);
-  const img = await builtTile(z, x, y);
-  if (!img) { blank ||= toPng(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); return { data: await blank }; }
-  const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = cv.getContext('2d');
-  const out = g.createImageData(img.width, img.height), d = out.data, s = img.data;
-  const h = BUILT.reds[i], c = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
-  for (let p = 0; p < s.length; p += 4) {
-    if (!s[p + 3] || s[p] < 5 || stepOf(s[p] + 1980) !== i) continue;
+// builtyear://<z>/<x>/<y>: the year picture as terrarium heights (height = R*256 + G + B/256 - 32768).
+// A square built in five-year step i gets the height 0.125 * 4^i (0.125, 0.5, 2 ... 8192); never-built gets 0.
+// The graphics card blends neighbouring squares, and a blend must not show up as some other year. So only heights
+// close to a step's own value are coloured: very close when zoomed in (crisp squares, no fringe), and from 0.6 to
+// 1.2 times the value when zoomed out, where a square is smaller than a screen dot and a narrow rule would drop
+// most of them. Each step being four times the one before keeps those ranges apart.
+const stepOf = (yr) => BUILT.steps.findIndex((e) => yr <= e);
+const H = (i) => 0.125 * 4 ** i;
+const STEP_RGB = Array.from({ length: 256 }, (_, v) => { const i = v >= 5 ? stepOf(v + 1980) : -1, t = Math.round(((i < 0 ? 0 : H(i)) + 32768) * 256);
+  return [t >> 16, (t >> 8) & 255, t & 255]; });
+async function builtYearTile(params) {
+  const [z, x, y] = params.url.replace('builtyear://', '').split('/').map(Number);
+  const t = await builtArchive.getZxy(z, x, y).catch(() => null);
+  const cv = document.createElement('canvas');
+  if (!t?.data) {                                  // an empty piece, the same size as the real ones
+    if (!blank) { cv.width = cv.height = 512; const g = cv.getContext('2d'); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, 512, 512); blank = toPng(cv); }
+    return { data: await blank };
+  }
+  const bmp = await createImageBitmap(new Blob([t.data]));
+  cv.width = bmp.width; cv.height = bmp.height;
+  const g = cv.getContext('2d', { willReadFrequently: true });
+  g.drawImage(bmp, 0, 0);
+  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  for (let p = 0; p < d.length; p += 4) {
+    const c = STEP_RGB[d[p + 3] ? d[p] : 0];
     d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
   }
-  g.putImageData(out, 0, 0);
+  g.putImageData(im, 0, 0);
   return { data: await toPng(cv) };
 }
+// the reds for the steps up to `upto`; everything else has no colour
+const CLEAR = 'rgba(0,0,0,0)';
+function builtRamp(upto, lo, hi) {
+  const r = ['interpolate', ['linear'], ['elevation'], 0, CLEAR];
+  for (let i = 0; i <= upto; i++) { const h = H(i); r.push(h * (lo - 0.01), CLEAR, h * lo, BUILT.reds[i], h * hi, BUILT.reds[i], h * (hi + 0.01), CLEAR); }
+  r.push(40000, CLEAR);
+  return r;
+}
+const BUILT_LAYERS = [['built', 0.6, 1.2], ['built-near', 0.97, 1.03]];      // zoomed out, zoomed in (from zoom 12)
 
 export function addStoryLayers(map) {
   if (storyReady) return;
   storyReady = true;
   builtArchive = new window.pmtiles.PMTiles(BUILT.url);
-  ml.addProtocol('builtstep', builtStepTile);
+  ml.addProtocol('builtyear', builtYearTile);
   map.addSource('ground', { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, minzoom: GROUND.minzoom, maxzoom: GROUND.maxzoom,
     url: `pmtiles://${GROUND.url}`, attribution: GROUND.attribution });
   map.addLayer({ id: 'relief', type: 'color-relief', source: 'ground',
     paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 600 }, 'color-relief-color': reliefRamp([400, 650]) } }, 'mask');
-  BUILT.steps.forEach((_, i) => {
-    map.addSource(`built-${i}`, { type: 'raster', tiles: [`builtstep://${i}/{z}/{x}/{y}`], tileSize: 512, minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom,
-      bounds: BUILT.bounds, attribution: i ? undefined : BUILT.attribution });
-    map.addLayer({ id: `built-${i}`, type: 'raster', source: `built-${i}`,
-      paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 350 }, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'mask');
-  });
+  map.addSource('built', { type: 'raster-dem', encoding: 'terrarium', tiles: ['builtyear://{z}/{x}/{y}'], tileSize: 512,
+    minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom, bounds: BUILT.bounds, attribution: BUILT.attribution });
+  BUILT_LAYERS.forEach(([id, lo, hi], k) => map.addLayer({ id, type: 'color-relief', source: 'built', ...(k ? { minzoom: 12 } : { maxzoom: 12 }),
+    paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 350 }, 'color-relief-color': builtRamp(-1, lo, hi) } }, 'mask'));
 }
 // green (low) to brown (high) between two heights; heights far outside them (the empty edge of the file) get no colour
 // `h` is either [low, high] (the colours are spread evenly between them) or five heights, one for each colour
@@ -324,25 +333,25 @@ function reliefRamp(h) {
     s[2], '#FCEBD9', s[3], '#EE9550', hi, '#8F3212', hi + 400, '#8F3212', hi + 401, 'rgba(143,50,18,0)'];
 }
 export function setReliefRange(map, h) { if (storyReady) map.setPaintProperty('relief', 'color-relief-color', reliefRamp(h)); }
-export function showRelief(map, on) {
+// `beyond`: keep the ground colours outside HMDA too (a lake whose catchment crosses the boundary)
+export function showRelief(map, on, beyond = false) {
   if (!storyReady) return;
   map.setPaintProperty('relief', 'color-relief-opacity', on ? 0.85 : 0);
-  reliefOn = on; solidMask(map);
+  reliefOn = on; outside = beyond; solidMask(map);
 }
-// built-up land up to and including step `upto` (-1: none). `live` keeps the pieces loading while a story is open.
-export function showBuilt(map, upto, live = true, opacity = 0.92) {
+// built-up land up to and including step `upto` (-1: none)
+export function showBuilt(map, upto, opacity = 0.92) {
   if (!storyReady) return;
-  BUILT.steps.forEach((_, i) => {
-    map.setLayoutProperty(`built-${i}`, 'visibility', live ? 'visible' : 'none');
-    map.setPaintProperty(`built-${i}`, 'raster-opacity', i <= upto ? opacity : 0);
-  });
-  map.setLayoutProperty('relief', 'visibility', live ? 'visible' : 'none');
+  for (const [id, lo, hi] of BUILT_LAYERS) {
+    map.setPaintProperty(id, 'color-relief-color', builtRamp(upto, lo, hi));
+    map.setPaintProperty(id, 'color-relief-opacity', upto >= 0 ? opacity : 0);
+  }
   builtOn = upto >= 0; solidMask(map);
 }
-// how the selected lake and its catchment are filled, and whether its drains show, for one step of a story
-export function lakeLook(map, { lakeFill = 0.9, catchFill = 0.10, drains = true, allDrains = null } = {}) {
+export function lakeLook(map, { lakeFill = 0.9, catchFill = 0.10, drains = true, allDrains = null, allCatch = null } = {}) {
   map.setPaintProperty('lakes', 'fill-opacity', lakeFill);
   map.setPaintProperty('catch-sel-fill', 'fill-opacity', catchFill);
   map.setLayoutProperty('streams-sel', 'visibility', drains ? 'visible' : 'none');
   if (allDrains !== null) map.setLayoutProperty('streams-all', 'visibility', allDrains ? 'visible' : 'none');
+  if (allCatch !== null) map.setLayoutProperty('catch-all', 'visibility', allCatch ? 'visible' : 'none');
 }

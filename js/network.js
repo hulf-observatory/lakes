@@ -27,6 +27,29 @@ export const hmdaLakes = () => Object.fromEntries(Object.entries(G).filter(([, r
 // "lake_00928" → "Lake 928"
 export const lakeName = (id) => { const m = /_(\d+)$/.exec(id || ''); return G?.[id]?.n || (m ? `Lake ${parseInt(m[1], 10)}` : id); };
 
+// The network of HMDA's lakes in a few numbers: how many take water from another lake, how many sit at the top of a
+// chain, the longest chain of lakes before the river, and the lake with the most lakes upstream.
+export function networkStats() {
+  const ids = Object.keys(G).filter((id) => G[id].h);
+  const memo = new Map();
+  const ups = (id) => {                                   // every lake upstream of this one
+    if (memo.has(id)) return memo.get(id);
+    memo.set(id, 0);
+    let k = 0; for (const u of UP.get(id) || []) k += 1 + ups(u);
+    memo.set(id, k); return k;
+  };
+  const len = (id) => { let k = 1, x = id; const seen = new Set([id]);   // lakes in a row from here to the river
+    while (G[x]?.d && !G[x].d[0].startsWith('river:') && G[G[x].d[0]] && !seen.has(G[x].d[0])) { x = G[x].d[0]; seen.add(x); k++; } return k; };
+  let fed = 0, top = 0, most = null, longest = null;
+  for (const id of ids) {
+    const u = ups(id);
+    if (u) fed++; else top++;
+    if (!most || u > most.n) most = { id, n: u };
+    if (!u) { const l = len(id); if (!longest || l > longest.n) longest = { id, n: l }; }
+  }
+  return { fed, top, most, longest };
+}
+
 export function walk(id) {
   const rec = G[id];
   if (!rec) return null;

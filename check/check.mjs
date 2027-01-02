@@ -122,7 +122,7 @@ expect('lake highlight', await evaluate("JSON.stringify(window.__lakesMap.getFil
 await toCard('elev');
 expect('ground colours on', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
 await toCard('onland', 300);
-expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built-0', 'raster-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');
+expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');
 await shot('3-lake');
 expect('map tools in a lake story', await evaluate("getComputedStyle(document.getElementById('tools')).display !== 'none'"), 'tools hidden');
 await evaluate("document.getElementById('btn-layers').click()");

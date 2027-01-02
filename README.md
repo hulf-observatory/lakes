@@ -32,6 +32,11 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   story as a PDF" (the browser's print, with a picture of the map). **Start again** (or the browser's Back) closes it.
 - Plain scrolling anywhere, over the map too, moves the story. The map can still be moved: drag to pan, Cmd or Ctrl +
   scroll to zoom, two fingers on a phone (MapLibre's `cooperativeGestures`); the next card puts the view back.
+- Built-up is one layer drawn by the graphics card: each piece of the year picture is rewritten once as "heights"
+  (`builtyear://` in `js/map.js`) and a `color-relief` layer colours the steps reached so far, so changing the year
+  loads nothing. Ground colours stop at HMDA on the main page; in a lake's story they cover the whole catchment.
+- The main page's Lakes card draws every catchment outline; its Drains card adds network figures worked out in the
+  browser from `graph.json` (`networkStats` in `js/network.js`).
 - Opening a story greys the page out under "Loading the map" until the first view's tiles are in (15 s at most).
 - Card titles and buttons use the standard terms of `observatory-work/DESIGN-SYSTEM.md` section 9a.
 - The built-up, roads, trees, ground and FTL-sheet figures come from `story.json`. Without it those cards are left

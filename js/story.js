@@ -60,7 +60,7 @@ export function createStory({ map, S, ctx, hooks }) {
 
   // ---------------- the cards ----------------
   function citySteps(spot) {
-    const C = S?.city, out = [], rv = ctx.rivers;
+    const C = S?.city, out = [], rv = ctx.rivers, net = ctx.net;
     if (spot) out.push({ key: 'c-spot', html: `<p class="eyebrow">${esc(spot.eyebrow)}</p><h2>${esc(spot.title)}</h2><p>${spot.text}</p>` });
     out.push({ key: 'c-lakes', html: `<p class="eyebrow">Search</p><div id="search-slot"></div>
       <div class="acts"><button type="button" class="btn" data-act="locate">Use my location</button></div>
@@ -71,13 +71,17 @@ export function createStory({ map, S, ctx, hooks }) {
       ${C ? `<ul class="rows">${row('With an FTL boundary from HMDA', n0(C.ftl))}
         ${C.la ? row('Lake area, all lakes together', `${area(C.la)} · ${pct(C.la, C.area)} of HMDA`) : ''}
         ${C.ca ? row('Catchments, all together', `${area(C.ca)} · ${pct(C.ca, C.area)} of HMDA`) : ''}</ul>
-        ${C.ca ? '<p class="note">A catchment is the land whose rain flows into a lake. Catchments sit inside each other, so they are merged here, not added up.</p>' : ''}` : ''}` });
+        ${C.ca ? '<ul class="key"><li><i class="catch"></i>Catchment</li></ul><p class="note">A catchment is the land whose rain flows into a lake. Catchments sit inside each other, so they are merged here, not added up.</p>' : ''}` : ''}` });
     out.push({ key: 'c-elev', html: `<p class="eyebrow">Elevation</p><p class="cap">Rain runs downhill, from the brown to the green</p>
       <div class="ramp"></div><div class="ramp-l"><span>lower</span><span>higher</span></div>
       <p class="note">${GROUND_NOTE}</p>` });
     if (rv.length) out.push({ key: 'c-drains', html: `<p class="eyebrow">Drains</p>${big(n0(rv[0][1]), `lakes drain to the ${rv[0][0]}`)}
       <p class="cap">The paths of the rain join lake to lake and end in a river</p>
       <ul class="rows">${rv.slice(0, 5).map(([r, k]) => row(r, `${n0(k)} lakes`)).join('')}</ul>
+      ${net ? `<ul class="rows">${row('Lakes that take water from another lake', n0(net.fed))}
+        ${row('Lakes at the top of a chain', n0(net.top))}
+        ${net.longest ? row('Longest chain before the river', `${n0(net.longest.n)} lakes`) : ''}
+        ${net.most?.n ? `<li><span class="k">Most lakes upstream</span><span class="v"><a href="?lake=${esc(net.most.id)}" data-lake="${esc(net.most.id)}">${esc(ctx.lakeName(net.most.id))}</a> · ${n0(net.most.n)}</span></li>` : ''}</ul>` : ''}
       <p class="note">${FLOW_NOTE} Zoom in to see the finer paths.</p>` });
     if (C) { const tot = sum(C.b);
       out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up</p>${big(pct(tot, C.area), 'of HMDA is built-up')}
@@ -188,7 +192,7 @@ export function createStory({ map, S, ctx, hooks }) {
   const BUILT_ON = ['onland', 'inside', 'c-built'];
   function paintStep(i) {                       // built-up land on the map up to five-year step i (-1: none)
     if (i === shownStep) return; shownStep = i;
-    showBuilt(map, i, true, builtOpacity);
+    showBuilt(map, i, builtOpacity);
     if (i >= 0) $('yr-n').textContent = BUILT_STEPS[i];
     document.querySelectorAll('.fig .bar').forEach((g) => g.classList.toggle('off', +g.dataset.i > i && i >= 0));
   }
@@ -200,8 +204,9 @@ export function createStory({ map, S, ctx, hooks }) {
       catchFill: k === 'land' || k === 'end' ? 0.3 : k === 'elev' || k === 'drains' ? 0 : 0.1,
       drains: !['lake', 'sheet', 'land', 'elev'].includes(k),
       allDrains: k === 'c-drains' || hooks.allStreams(),
+      allCatch: k === 'c-lakes' || hooks.allCatch(),
     });
-    showRelief(map, ['elev', 'drains', 'c-elev', 'c-drains'].includes(k));
+    showRelief(map, ['elev', 'drains', 'c-elev', 'c-drains'].includes(k), kind === 'lake');
     const b = BUILT_ON.includes(k);
     builtOpacity = k === 'inside' ? 0.6 : 0.92;          // over the satellite picture the ground must show through
     shownStep = -2;
@@ -238,7 +243,7 @@ export function createStory({ map, S, ctx, hooks }) {
     $('pr-title').textContent = title || '';
     $('search-slot')?.append($('search-box'));
     map.resize();
-    addStoryLayers(map); showBuilt(map, -1, true);
+    addStoryLayers(map); showBuilt(map, -1);
     scrollTo(0, 0);
     onScroll();
     first = false;

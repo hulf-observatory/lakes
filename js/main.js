@@ -1,7 +1,7 @@
 // Lake Atlas: loads the data, builds the map, and wires clicks, the cards (js/story.js), the controls and the address.
 import { DATA_URL } from '../config.js';
 import { createMap, highlight, clearHighlight, setPoint, setHover, baseChoices, setBase, setVisible, set3D, get3D, setExaggeration } from './map.js';
-import { initNetwork, walk, lake, isHmdaLake, lakeCount, lakeName, hmdaLakes } from './network.js';
+import { initNetwork, walk, lake, isHmdaLake, lakeCount, lakeName, hmdaLakes, networkStats } from './network.js';
 import { initRain, lakeRain, hmdaRain, rainAsOf } from './rain.js';
 import { initGrid, lookup } from './grid.js';
 import { createStory } from './story.js';
@@ -29,7 +29,7 @@ async function main() {
   // rivers the HMDA lakes end in, by number of lakes
   const rc = {};
   for (const rec of Object.values(graph.lakes)) if (rec.h && rec.tr) rc[rec.tr] = (rc[rec.tr] || 0) + 1;
-  ctx = { roof, totals, lakeCount: lakeCount(), rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), hmdaSeries: hmdaRain };
+  ctx = { roof, totals, lakeCount: lakeCount(), net: networkStats(), lakeName, rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), hmdaSeries: hmdaRain };
 
   loader('Drawing the map', 45);
   map = await createMap('map', boundary, overlays);
@@ -37,7 +37,7 @@ async function main() {
   await initGrid().catch((e) => console.warn('grid:', e.message));
 
   story = createStory({ map, S: figures, ctx, hooks: { back: () => home({ push: true }), openLake: (id) => openLake(id),
-    locate, allStreams: () => $('chk-streams').checked } });
+    locate, allStreams: () => $('chk-streams').checked, allCatch: () => $('chk-catchments').checked } });
   wireMap();
   wireControls(overlays);
   wireBar();
