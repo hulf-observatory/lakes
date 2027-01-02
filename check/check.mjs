@@ -102,7 +102,7 @@ expect('main page lake count', /4,531\s*lakes/.test(await card('c-lakes')), (awa
 expect('main page rain', /\d+(\.\d)? ?mm/.test(await card('c-rain')), (await card('c-rain')).slice(0, 200));
 expect('search box in its card', await evaluate("!!document.querySelector('#search-slot #ps-input')"), 'not there');
 expect('main page not in the dark frame', await evaluate("!document.body.classList.contains('story')"), 'story class set');
-expect('main page built-up', /of the land that feeds the lakes is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
+expect('main page built-up', /of the catchment area is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
 expect('Story mode: scroll is for the cards, map still drags', await evaluate("!window.__lakesMap.scrollZoom.isEnabled() && window.__lakesMap.dragPan.isEnabled() && /Scroll for the story/.test(document.getElementById('guide').textContent)"), 'gestures');
 await evaluate("document.querySelector('#mode [data-mode=map]').click()");
 await sleep(500);
@@ -125,7 +125,7 @@ await open('?lake=ftl_2876');
 expect('lake title', /Pedda cheruvu/.test(await text('bar-name')), await text('bar-name'));
 expect('lake cards', (await cards()) === 'lake,sheet,land,elev,drains,onland,trees,inside,rain,goes,river,end', await cards());
 expect('lake sheet', /561\.85/.test(await card('sheet')) && /Open the HMDA sheet/.test(await card('sheet')), (await card('sheet')).slice(0, 200));
-expect('lake upstream', /14\s*lakes further up drain into it/.test(await card('drains')), (await card('drains')).slice(0, 120));
+expect('lake upstream', /14\s*upstream lakes drain into it/.test(await card('drains')), (await card('drains')).slice(0, 120));
 expect('lake built-up', /31%\s*of the catchment is built-up/.test(await card('onland')), (await card('onland')).slice(0, 120));
 expect('lake river', /to the Manjra/.test(await card('river')), (await card('river')).slice(0, 120));
 expect('lake highlight', await evaluate("JSON.stringify(window.__lakesMap.getFilter('lake-sel')).includes('ftl_2876')"), 'selection filter');
@@ -179,7 +179,7 @@ expect('pdf card first', (await cards()).startsWith('pdf,lake,') && await evalua
 // the PDF: made on the device, a real file (the download itself is caught here)
 await evaluate("(() => { const oc = URL.createObjectURL; URL.createObjectURL = (b) => { window.__pdf = b; return oc.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__pdfName = this.download; }; const f = window.fetch; window.fetch = (u, o) => (String(u).endsWith('/for') ? Promise.resolve(new Response(JSON.stringify({ lake: 'ftl_2876', email: 'check@example.org' }))) : f(u, o)); document.querySelector('[data-act=pdf]').click(); })()");
 for (let i = 0; i < 40 && !(await evaluate('!!window.__pdf')); i++) await sleep(500);
-expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-atlas.pdf' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
+expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-factsheet.pdf' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
 
 // 5. a spot: the map click path (grid lookup → lake)
 await open('?pt=78.4500,17.4200');

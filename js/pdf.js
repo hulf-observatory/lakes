@@ -91,8 +91,8 @@ export async function drawPage(d, colours = []) {
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
 
   // top line
-  g.font = `700 ${11 * PT}px Outfit, Lato, Arial, sans-serif`; g.fillStyle = INK; g.textAlign = 'left'; g.fillText('Lake Atlas', L, T + 3.4);
-  g.font = font(400, 8.5); g.fillStyle = MUTED; g.textAlign = 'right'; g.fillText(`Hyderabad Urban Observatory · made on ${d.made}`, R, T + 3.4);
+  g.font = `700 ${11 * PT}px Outfit, Lato, Arial, sans-serif`; g.fillStyle = INK; g.textAlign = 'left'; g.fillText('Lake factsheet', L, T + 3.4);
+  g.font = font(400, 8.5); g.fillStyle = MUTED; g.textAlign = 'right'; g.fillText(`Lake Atlas, Hyderabad Urban Observatory · made on ${d.made}`, R, T + 3.4);
   rule(g, L, R, T + 6, INK, 0.6);
 
   // name and place
@@ -173,7 +173,7 @@ export async function drawPage(d, colours = []) {
 }
 
 // a one-page PDF around a JPEG of the page, with the links
-export async function pagePdf(cv, links = [], title = 'Lake Atlas') {
+export async function pagePdf(cv, links = [], title = 'Lake factsheet') {
   const jpg = new Uint8Array(await new Promise((res) => cv.toBlob((b) => b.arrayBuffer().then(res), 'image/jpeg', 0.9)));
   const enc = new TextEncoder(), parts = [], offs = [];
   let len = 0;

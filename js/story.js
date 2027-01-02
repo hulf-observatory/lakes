@@ -39,7 +39,7 @@ const BUILT_NOTE = 'Built-up is read from satellite images: in 30 m squares up t
 const GROUND_NOTE = 'Ground height from FABDEM (University of Bristol), a 30 m model with buildings and trees taken out.';
 const EDGE_NOTE = 'Counted from satellite data in 10 m squares (30 m before 2016), so a square on the edge can be counted by mistake. This is not a survey of buildings.';
 // the request form opens with these layers ticked (ids from the data site's layers.json; the form takes 5 at most)
-// the story as a PDF is asked for in the same form; the emailed link opens the lake with #pdf=<the link's token>, and
+// the lake factsheet (the story on one PDF page) is asked for in the same form; the emailed link opens the lake with #pdf=<the link's token>, and
 // only then does the story carry the Download button (for that lake only). The address loses the token at once, so it is
 // not shared on. With the token the page asks our server whose link it is, for the small line at the foot of the PDF.
 const PDF_FORM = 'https://hyderabad.urbanobservatory.in/data/request/?lake=';
@@ -93,7 +93,7 @@ export function createStory({ map, S, ctx, hooks }) {
   const exCatch = () => { const id = ex.catch, f = L[id], tot = sum(f.b);
     return `<p class="eyebrow">Built-up in a catchment</p><h2>${esc(lakeName(id))}</h2>
       ${big(pct(tot, f.ca), 'of its catchment is built-up')}
-      <p class="cap">${area(tot)} of the ${area(f.ca)} of land that feeds it, by July 2026</p>
+      <p class="cap">${area(tot)} of the ${area(f.ca)} catchment, by July 2026</p>
       <ul class="key"><li><i class="catch"></i>Catchment</li></ul>
       <div class="acts"><button type="button" class="btn ink" data-lake="${esc(id)}">Open this lake</button><button type="button" class="btn" data-act="again">Another lake</button></div>
       <p class="note">One of ${n0(EX_CATCH.length)} lakes whose catchment is 60% or more built-up, picked at random. ${BUILT_NOTE}</p>`; };
@@ -124,7 +124,7 @@ export function createStory({ map, S, ctx, hooks }) {
       <p class="note">Keep scrolling: the map adds the built-up land five years at a time. ${EDGE_NOTE}</p>` });
     if (C && ex.catch) out.push({ key: 'c-xcatch', html: exCatch() });
     if (C) { const tot = sum(C.b);
-      out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up in catchments · HMDA</p>${C.cb ? big(pct(sum(C.cb), C.ca), 'of the land that feeds the lakes is built-up') : big(pct(tot, C.area), 'of HMDA is built-up')}
+      out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up in catchments · HMDA</p>${C.cb ? big(pct(sum(C.cb), C.ca), 'of the catchment area is built-up') : big(pct(tot, C.area), 'of HMDA is built-up')}
         ${C.cb ? `<p class="cap">${area(sum(C.cb))} of the ${area(C.ca)} of catchments, by July 2026</p>` : ''}
         ${chart(C.cb || C.b, 'Built-up in catchments')}${BUILT_KEY}
         <ul class="rows">${row('All of HMDA', `${area(tot)} · ${pct(tot, C.area)} of HMDA is built-up`)}</ul>
@@ -140,7 +140,7 @@ export function createStory({ map, S, ctx, hooks }) {
   function partNote() {
     if (F?.ci == null) return '';
     const p = 100 * F.ci / F.ca;
-    return F.ci < 1 ? 'The land that feeds this lake is outside the HMDA area, where we have no built-up or building data. Those figures are left out.'
+    return F.ci < 1 ? 'This lake\'s catchment is outside the HMDA area, where we have no built-up or building data. Those figures are left out.'
       : `Only ${p < 1 ? 'less than 1' : Math.min(98, Math.round(p))}% of this lake's catchment is inside the HMDA area. The built-up, building and rooftop figures cover only that part.`.replace('Only less', 'Less');
   }
 
@@ -154,7 +154,7 @@ export function createStory({ map, S, ctx, hooks }) {
     const where = f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '';
     const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF) ↗</a>` : '';
 
-    if (PDF_FOR === id) out.push({ key: 'pdf', noPrint: true, html: `<p class="eyebrow">Your PDF</p><h2>${name}</h2>
+    if (PDF_FOR === id) out.push({ key: 'pdf', noPrint: true, html: `<p class="eyebrow">Your lake factsheet</p><h2>${name}</h2>
       <p>The page is made on your device, with the latest rain. It can take up to 20 seconds. Your email address is printed in small letters at the bottom.</p>
       <div class="acts"><button type="button" class="btn ink" data-act="pdf">Download the PDF</button></div>
       <p class="note">Scroll on for the lake's story.</p>` });
@@ -183,17 +183,17 @@ export function createStory({ map, S, ctx, hooks }) {
       <p class="note">Sheet and notification dates from lakes.hmda.gov.in, read on 27 December 2026. The outline was traced from the sheet by us and was not checked by a person for every lake. For any official use, see the HMDA sheet.</p>` });
 
     if (catchHa) { const [cv, cu] = areaW(catchHa);
-      out.push({ key: 'land', html: `<p class="eyebrow">Catchment</p>${big(cv, `${cu} of land feeds it`)}
-        <p class="cap">Rain that falls inside the dashed outline flows into the lake</p>
+      out.push({ key: 'land', html: `<p class="eyebrow">Catchment</p>${big(cv, `${cu}, catchment area`)}
+        <p class="cap">The catchment is the land that feeds the lake: rain that falls inside the dashed outline flows into it</p>
         <ul class="key"><li><i class="catch"></i>Catchment</li></ul>` }); }
 
     if (F?.e && F.e[0] != null && F.e[1] != null) { const drop = Math.round(F.e[1] - F.e[0]);
-      out.push({ key: 'elev', html: `<p class="eyebrow">Elevation</p>${drop >= 1 ? big(drop, 'm from the high ground down to the lake') : ''}
+      out.push({ key: 'elev', html: `<p class="eyebrow">Elevation</p>${drop >= 1 ? big(drop, 'm, elevation drop to the lake') : ''}
         <p class="cap">Rain runs downhill, from the brown to the green</p>
         <div class="ramp"></div><div class="ramp-l"><span>lower · ${Math.round(F.e[0])} m</span><span>higher · ${Math.round(Math.max(F.e[1], F.e[0]))} m</span></div>
         <p class="note">Heights above sea level. ${GROUND_NOTE}</p>` }); }
 
-    out.push({ key: 'drains', html: `<p class="eyebrow">Natural drainage</p>${n.up.length ? big(n.up.length, `${n.up.length === 1 ? 'lake' : 'lakes'} further up ${n.up.length === 1 ? 'drains' : 'drain'} into it`) : ''}
+    out.push({ key: 'drains', html: `<p class="eyebrow">Natural drainage</p>${n.up.length ? big(n.up.length, `upstream ${n.up.length === 1 ? 'lake drains' : 'lakes drain'} into it`) : ''}
       <p class="cap">Each blue line is a path where the ground gathers rain from at least 1 hectare of land. Thicker lines gather more.</p>
       <ul class="key"><li><i class="drain"></i>Natural drainage</li></ul>
       <p class="note">${FLOW_NOTE}</p>` });
@@ -203,7 +203,7 @@ export function createStory({ map, S, ctx, hooks }) {
         !F.o ? tile(`${n0(F.rk)} km`, 'of roads (OpenStreetMap)') : ''].join('');
       out.push({ key: 'onland', html: `<p class="eyebrow">Built-up</p>
         ${big(pct(tot, builtOn()), F.ci != null ? 'of the catchment inside HMDA is built-up' : 'of the catchment is built-up')}
-        <p class="cap">${area(tot)} of the ${area(builtOn())} of land that feeds the lake${F.ci != null ? ' and is inside HMDA' : ''}, by July 2026</p>
+        <p class="cap">${area(tot)} of the ${area(builtOn())} ${F.ci != null ? 'of the catchment inside HMDA' : 'catchment'}, by July 2026</p>
         ${chart(F.b, 'Built-up in the catchment')}${BUILT_KEY}
         <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red.</p>
         ${tiles ? `<ul class="tiles">${tiles}</ul>` : ''}
@@ -211,7 +211,7 @@ export function createStory({ map, S, ctx, hooks }) {
 
     // trees get their own card after built-up, and the map shows only the trees
     if (F && F.ca && !F.o && F.t != null) out.push({ key: 'trees', html: `<p class="eyebrow">Trees</p>${big(`${F.t.toFixed(0)}%`, 'of the catchment is under trees')}
-        <p class="cap">Trees 1 m or taller, on the land that feeds the lake</p>
+        <p class="cap">Tree cover, trees 1 m or taller</p>
         ${F.tl != null ? `<ul class="rows"><li><span>Inside the ${ext}</span><b>${F.tl.toFixed(0)}% under trees</b></li></ul>` : ''}
         ${TREE_KEY}
         <p class="note">Green squares on the map are about 10 m across and are shown where a fifth or more of the square is under trees. From the Meta and WRI canopy height map, counted by Hyderabad Urban Observatory.</p>` });
@@ -226,11 +226,11 @@ export function createStory({ map, S, ctx, hooks }) {
     out.push({ key: 'rain', html: `<div id="s-rain"></div>${weatherLink}<hr><div id="s-harvest"></div>${rainNote}` });
 
     out.push({ key: 'goes', html: `<p class="eyebrow">Downstream</p>${!next ? '<p>The data does not show where its water goes next.</p>'
-      : `${next.river ? big(dist(next.metres), `to the ${next.river}`) : big(n.down.length, `${n.down.length === 1 ? 'lake' : 'lakes'} further down ${n.down.length === 1 ? 'takes' : 'take'} its water`)}
+      : `${next.river ? big(dist(next.metres), `to the ${next.river}`) : big(n.down.length, `downstream ${n.down.length === 1 ? 'lake takes' : 'lakes take'} its water`)}
       <ul class="flow"><li class="here">${name}</li>${n.chain.map((c) => (c.river ? `<li class="river">${esc(c.river)}<span>${dist(c.metres)}</span></li>`
         : `<li><button type="button" data-lake="${esc(c.id)}">${esc(lakeName(c.id))}</button><span>${dist(c.metres)}</span></li>`)).join('')}</ul>
-      <ul class="key"><li><i class="path"></i>Path of the water</li></ul>
-      <p class="note">Distances are along the path the water takes, from this lake. Tap a lake in the list to open its story.</p>`}` });
+      <ul class="key"><li><i class="path"></i>Flow path</li></ul>
+      <p class="note">Distances are along the flow path, from this lake. Tap a lake in the list to open its story.</p>`}` });
 
     if (n.outlet) out.push({ key: 'river', html: `<p class="eyebrow">Outlet</p>${big(dist(n.metres), `to the ${n.outlet.river}`)}
       <p class="cap">The orange dot is where the water from ${name} meets the river</p>
@@ -238,7 +238,7 @@ export function createStory({ map, S, ctx, hooks }) {
 
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
       <div class="acts">${PDF_FOR === id ? '<button type="button" class="btn ink" data-act="pdf">Download the PDF</button>'
-        : `<a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get this story as a PDF ↗</a>`}${sheetBtn}
+        : `<a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF) ↗</a>`}${sheetBtn}
         <button type="button" class="btn" data-act="back">Start again</button></div>
       <div class="no-print getdata"><p class="eyebrow">Get the data</p>
         <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers ↗</a></div>
@@ -410,10 +410,10 @@ export function createStory({ map, S, ctx, hooks }) {
     const li = (sel, starts) => { const el = [...document.querySelectorAll(`${sel} li`)].find((x) => x.textContent.trim().startsWith(starts)); return el?.querySelector('b')?.textContent.trim() || ''; };
     const nums = [];
     if (lakeHa) { const [v, u] = areaW(lakeHa); nums.push([v, u, `Lake area${f?.a ? ` (${f.a.toFixed(1)} acres)` : ''}`]); }
-    if (catchHa) { const [v, u] = areaW(catchHa); nums.push([v, u, 'Land that feeds the lake']); }
-    if (F?.ca && !(builtOn() < 1)) nums.push([pct(sum(F.b), builtOn()).replace('%', ''), '%', F.ci != null ? 'of that land inside HMDA is built-up, by July 2026' : 'of that land is built-up, by July 2026']);
+    if (catchHa) { const [v, u] = areaW(catchHa); nums.push([v, u, 'Catchment area']); }
+    if (F?.ca && !(builtOn() < 1)) nums.push([pct(sum(F.b), builtOn()).replace('%', ''), '%', F.ci != null ? 'of the catchment inside HMDA is built-up, by July 2026' : 'of the catchment is built-up, by July 2026']);
     const mm = parseFloat(txt('#s-rain [data-o=total]')), when = txt('#s-rain [data-o=cap]').split(', ').slice(1).join(', ').replace(/\s*\(.*$/, '');
-    if (!isNaN(mm)) nums.push([mm.toFixed(1), 'mm', `Rain on that land, ${when}`]);
+    if (!isNaN(mm)) nums.push([mm.toFixed(1), 'mm', `Rainfall on the catchment, ${when}`]);
     const drop = F?.e && F.e[0] != null && F.e[1] != null ? Math.round(F.e[1] - F.e[0]) : 0;
     const left = [
       f ? { h: 'HMDA sheet', rows: [['HMDA lake ID', f.id], ['Surveyed on', dmy(f.sd)], ['Bund length printed on the sheet', f.bs ? `${n0(f.bs)} m` : ''],
@@ -421,23 +421,23 @@ export function createStory({ map, S, ctx, hooks }) {
         note: 'Sheet and notification dates from lakes.hmda.gov.in, read on 27 December 2026. For any official use, see the HMDA sheet.' }
         : { h: 'Lake outline', note: src === 'oc' ? 'There is no HMDA sheet for this lake in our set. The outline is from the Government of Telangana water bodies list published on OpenCity.'
           : 'There is no HMDA sheet for this lake in our set. The outline is the one the earlier Lake Atlas used.' },
-      { h: 'Where the water comes from and goes',
-        rows: [['Lakes further up that drain into it', n.up.length ? n0(n.up.length) : ''], ['Fall from the high ground to the lake', drop >= 1 ? `${drop} m` : '']],
+      { h: 'Natural drainage',
+        rows: [['Upstream lakes', n.up.length ? n0(n.up.length) : ''], ['Elevation drop to the lake', drop >= 1 ? `${drop} m` : '']],
         flow: n.chain.length ? [[lakeName(id), '', 'here'], ...n.chain.slice(0, 6).map((c) => (c.river ? [c.river, dist(c.metres), 'river'] : [lakeName(c.id), dist(c.metres), 'lake']))] : null,
-        note: n.chain.length ? 'Distances are along the path the water takes, from this lake.' : 'The data does not show where its water goes next.' }];
+        note: `The catchment is the land that feeds the lake. ${n.chain.length ? 'Distances are along the flow path, from this lake.' : 'The data does not show where its water goes next.'}` }];
     const right = [];
     if (F?.ca && !(builtOn() < 1)) { const cum = F.b.map((_, i) => sum(F.b.slice(0, i + 1))), sq = cum[cum.length - 1] >= 100;
-      right.push({ h: `Built-up on the land that feeds it${F.ci != null ? ', inside HMDA' : ''} · ${sq ? 'sq km' : 'hectares'}`, bars: [BUILT_STEPS.map(String), cum.map((v) => (sq ? v / 100 : v))],
+      right.push({ h: `Built-up area in the catchment${F.ci != null ? ', inside HMDA' : ''} · ${sq ? 'sq km' : 'hectares'}`, bars: [BUILT_STEPS.map(String), cum.map((v) => (sq ? v / 100 : v))],
         rows: [['Buildings (Overture Maps)', roof.n_buildings ? n0(roof.n_buildings) : ''], ['Roads (OpenStreetMap)', !F.o ? `${n0(F.rk)} km` : ''],
           ['Built-up inside the lake area', F.la ? `${area(sum(F.l))} (${pct(sum(F.l), F.li ?? F.la)})` : ''],
-          ['Under trees 1 m or taller', !F.o && F.t != null ? `${F.t.toFixed(0)}% of that land` : '']] }); }
+          ['Tree cover (1 m or taller)', !F.o && F.t != null ? `${F.t.toFixed(0)}% of the catchment` : '']] }); }
     const rainRows = [['Rainy days (2.5 mm or more)', li('#s-rain [data-o=rows]', 'Rainy days')], ['Wettest day', li('#s-rain [data-o=rows]', 'Wettest day')],
-      ['Could be collected from the roofs', li('#s-harvest .rows', 'Water')]];
+      ['Rooftop rainwater harvesting potential', li('#s-harvest .rows', 'Water')]];
     if (rainRows.some((r) => r[1])) right.push({ h: 'Rainfall and rooftop rainwater harvesting', rows: rainRows });
     return { title: lakeName(id), part: partNote(), where: f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '',
       time: new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }),
       made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Land that feeds the lake'], ['path', 'Path of the water']],
+      key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Catchment'], ['path', 'Flow path']],
       nums, left, right,
       sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
       disclaimer: DISCLAIMER, url: `https://hyderabad.urbanobservatory.in/lakes/?lake=${encodeURIComponent(id)}`, sheetUrl: f?.pdf || '' };
@@ -452,7 +452,7 @@ export function createStory({ map, S, ctx, hooks }) {
     document.querySelectorAll('#steps .pdf-sorry').forEach((x) => x.remove());
     try {
       const r = await fetch(`${PDF_API}${PDF_TOKEN}/for`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
-      if (r.status === 404) sorry = `This link has expired. <a href="${PDF_FORM}${encodeURIComponent(n.id)}">Ask for the PDF again</a>.`;
+      if (r.status === 404) sorry = `This link has expired. <a href="${PDF_FORM}${encodeURIComponent(n.id)}">Ask for the factsheet again</a>.`;
       const who = r.ok ? await r.json() : null;
       if (!who || who.lake !== n.id) throw new Error(`whose link: ${r.status}`);
       const { drawPage, pagePdf } = await import('./pdf.js');
@@ -474,9 +474,9 @@ export function createStory({ map, S, ctx, hooks }) {
         map.once('idle', snap); setTimeout(snap, 7000); });          // slow pieces: take what is there
       if (!d.map) throw new Error('the map picture was not drawn');       // never a page with an empty map
       const { canvas, links } = await drawPage(d, BUILT_REDS);
-      const blob = await pagePdf(canvas, links, `${d.title} · Lake Atlas`);
+      const blob = await pagePdf(canvas, links, `${d.title} · Lake factsheet`);
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = `${d.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'lake'}-lake-atlas.pdf`;
+      a.download = `${d.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'lake'}-lake-factsheet.pdf`;
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) { console.error(e); if (btn) btn.insertAdjacentHTML('afterend', `<span class="note pdf-sorry" role="status"> ${sorry}</span>`); }
     if (btn) { btn.textContent = label; btn.disabled = false; }

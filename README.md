@@ -48,9 +48,9 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
 - **Full tank level** is shown as the sheet prints it. It leads the FTL card only when within 30 m of the ground
   height there; otherwise it is a row with a note (319 of 2,769 sheets: many use their own mark, e.g. 100.00 m). A
   level above 1,000 m is left out (Medchal Cheruvu, ftl_2308, reads 8072.30: the reading needs a look).
-- **PDF, by form and email** (2 Jan 2027): "Get this story as a PDF" opens the data request form with the lake chosen
-  (`/data/request/?lake=<id>`). The emailed link opens the lake with `#pdf=<token>`; only then the story starts with a "Your PDF"
-  card and its Download button. The foot of the PDF says when it was made and for which email address, which the page gets
+- **PDF, by form and email** (2 Jan 2027): "Get the lake factsheet (PDF)" opens the data request form with the lake chosen
+  (`/data/request/?lake=<id>`). The emailed link opens the lake with `#pdf=<token>`; only then the story starts with a "Your lake
+  factsheet" card and its Download button. The foot of the PDF says when it was made and for which email address, which the page gets
   from our server with the token. Each request is recorded with the lake's name (repo `contribute-api`, `datareq.py`).
 - **The PDF itself** ("Download the PDF", `js/pdf.js`, since 2 Jan 2027): one designed A4 page made on the
   device. The page is drawn on a canvas (name, map picture, four figures, HMDA sheet rows, water path, built-up
