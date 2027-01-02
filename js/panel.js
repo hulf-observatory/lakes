@@ -114,7 +114,7 @@ export function rainSection(host, series, onRange, scope) {
 }
 
 const TANKER_L = 5000;
-export function harvestSection(host, roofM2, buildings, scope) {
+export function harvestSection(host, roofM2, buildings, scope, part = false) {   // part: only the land inside HMDA is counted
   return (series, a, b) => {
     const mm = series.reduce((s, r) => s + r.mm, 0);
     const lit = roofM2 * mm * RUNOFF, L = litres(lit);           // 1 mm of rain on 1 sq m is 1 litre
@@ -122,7 +122,7 @@ export function harvestSection(host, roofM2, buildings, scope) {
     const T = t >= 1e7 ? `${(t / 1e7).toFixed(2)} crore` : t >= 1e5 ? `${(t / 1e5).toFixed(1)} lakh` : n0(t);
     host.innerHTML = `<p class="eyebrow">Rooftop rainwater harvesting</p>
       <div class="big">${L ? `${T}<small>water tankers of 5,000 litres</small>` : '—'}</div>
-      <p class="cap">${L ? `Could be collected from the roofs ${scope === 'lake' ? 'on the land that feeds the lake' : 'across HMDA'} from ${d1(mm)} mm of rain, ${short(a)} to ${fmt(b)}` : 'No rain in these dates'}</p>
+      <p class="cap">${L ? `Could be collected from the roofs ${scope === 'lake' ? (part ? 'on the part of the catchment inside HMDA' : 'on the land that feeds the lake') : 'across HMDA'} from ${d1(mm)} mm of rain, ${short(a)} to ${fmt(b)}` : 'No rain in these dates'}</p>
       <ul class="rows">${L ? row('Water', `${L[0]} ${L[1]}`) : ''}${row('Rooftop area', area(roofM2))}${row('Buildings', n0(buildings))}${row('Runoff coefficient', RUNOFF)}</ul>
       <p class="note">Rooftop area × rain × ${RUNOFF}, divided by 5,000 litres (a 5 kL tanker). Buildings from Overture Maps.</p>`;
   };

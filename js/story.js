@@ -67,7 +67,7 @@ export function createStory({ map, S, ctx, hooks }) {
   let kind = 'city', steps = [], cur = -1, n = null, F = null, first = true, shownStep = -2, builtOpacity = 0.92;
   // the examples on the main page: lakes whose lake area, and catchments whose land, show as mostly built-up
   const L = S?.lakes || {};
-  const EX_LAKES = Object.keys(L).filter((id) => L[id].la >= 1 && L[id].bb && sum(L[id].l) / L[id].la >= 0.5);
+  const EX_LAKES = Object.keys(L).filter((id) => L[id].la >= 1 && !L[id].li && L[id].bb && sum(L[id].l) / L[id].la >= 0.5);
   const EX_CATCH = Object.keys(L).filter((id) => L[id].ca >= 20 && !L[id].o && ctx.catchBox(id) && sum(L[id].b) / L[id].ca >= 0.6);
   const ex = { lake: null, catch: null };
   const weatherLink = `<div class="acts"><a class="btn" href="${WEATHER_RAIN_URL}" target="_blank" rel="noopener">See more rain patterns ↗</a></div>`;
@@ -125,17 +125,28 @@ export function createStory({ map, S, ctx, hooks }) {
     return out;
   }
 
+  // The built-up data and the building roofs stop at the HMDA line. For a catchment that crosses it (F.ci: hectares
+  // inside HMDA) the figures are worked out over the part inside, and the story and the PDF say so at the top.
+  const builtOn = () => F.ci ?? F.ca;
+  function partNote() {
+    if (F?.ci == null) return '';
+    const p = 100 * F.ci / F.ca;
+    return F.ci < 1 ? 'The land that feeds this lake is outside the HMDA area, where we have no built-up or building data. Those figures are left out.'
+      : `Only ${p < 1 ? 'less than 1' : Math.min(98, Math.round(p))}% of this lake's catchment is inside the HMDA area. The built-up, building and rooftop figures cover only that part.`.replace('Only less', 'Less');
+  }
+
   function lakeSteps(spot) {
     const id = n.id, name = esc(lakeName(id)), f = F?.f, out = [];
     const src = id.startsWith('ftl_') ? 'ftl' : id.startsWith('oc_') ? 'oc' : 'atlas';
     const isFtl = src === 'ftl', ext = `<span class="no-print">${isFtl ? 'FTL boundary' : 'lake outline'}</span><span class="print-only">lake extent</span>`;
     const lakeHa = n.area / 1e4, catchHa = n.catchment / 1e4;
-    const roof = ctx.roof.lake_catchment?.[id] || {};
+    const roof = ctx.roof.lake_catchment?.[id] || {}, part = partNote();
     const next = n.chain[0];
     const where = f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '';
     const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF) ↗</a>` : '';
 
     out.push({ key: 'lake', html: `<p class="eyebrow">${spot ? 'Rain falling here flows into' : 'Lake'}</p><h2>${name}</h2>
+      ${part ? `<p class="part">${part}</p>` : ''}
       <p>${where ? `In ${esc(where)}. ` : ''}${lakeHa ? `<span class="no-print">${isFtl ? 'At full tank level its water covers' : 'Its outline on the map covers'}</span><span class="print-only">The lake extent covers</span> <b>${area(lakeHa)}</b>.` : ''}</p>
       <p class="print-only">The outline on the map is the lake extent.</p>
       <p class="no-print">${isFtl ? 'The outline on the map is its Full Tank Level (FTL) boundary, traced from the survey sheet that HMDA publishes. The bund, the built bank that holds the water, is drawn as a separate line.'
@@ -173,12 +184,12 @@ export function createStory({ map, S, ctx, hooks }) {
       <ul class="key"><li><i class="drain"></i>Natural drainage</li></ul>
       <p class="note">${FLOW_NOTE}</p>` });
 
-    if (F && F.ca) { const tot = sum(F.b);
+    if (F && F.ca && !(builtOn() < 1)) { const tot = sum(F.b);
       const tiles = [roof.n_buildings ? tile(n0(roof.n_buildings), 'buildings (Overture Maps)') : '',
         !F.o ? tile(`${n0(F.rk)} km`, 'of roads (OpenStreetMap)') : ''].join('');
       out.push({ key: 'onland', html: `<p class="eyebrow">Built-up</p>
-        ${big(pct(tot, F.ca), 'of the catchment is built-up')}
-        <p class="cap">${area(tot)} of the ${area(F.ca)} of land that feeds the lake, by July 2026</p>
+        ${big(pct(tot, builtOn()), F.ci != null ? 'of the catchment inside HMDA is built-up' : 'of the catchment is built-up')}
+        <p class="cap">${area(tot)} of the ${area(builtOn())} of land that feeds the lake${F.ci != null ? ' and is inside HMDA' : ''}, by July 2026</p>
         ${chart(F.b, 'Built-up in the catchment')}${BUILT_KEY}
         <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red.</p>
         ${tiles ? `<ul class="tiles">${tiles}</ul>` : ''}
@@ -191,9 +202,9 @@ export function createStory({ map, S, ctx, hooks }) {
         ${TREE_KEY}
         <p class="note">Green squares on the map are about 10 m across and are shown where a fifth or more of the square is under trees. From the Meta and WRI canopy height map, counted by Hyderabad Urban Observatory.</p>` });
 
-    if (F && F.la) { const tot = sum(F.l);
-      out.push({ key: 'inside', html: `<p class="eyebrow">Lake area</p>${big(pct(tot, F.la), 'of the lake area shows as built-up')}
-        <p class="cap">${area(tot)} of the ${area(F.la)} inside the ${ext}, by July 2026</p>
+    if (F && F.la && !(F.li < 0.1)) { const tot = sum(F.l), la = F.li ?? F.la;
+      out.push({ key: 'inside', html: `<p class="eyebrow">Lake area</p>${big(pct(tot, la), F.li != null ? 'of the lake area inside HMDA shows as built-up' : 'of the lake area shows as built-up')}
+        <p class="cap">${area(tot)} of the ${area(la)} inside the ${ext}${F.li != null ? ' and inside HMDA' : ''}, by July 2026</p>
         ${tot ? chart(F.l, 'Built-up inside the lake area') : ''}${tot ? BUILT_KEY : ''}
         ${F.tl != null && (F.o || F.t == null) ? `<ul class="tiles"><li><b>${F.tl.toFixed(0)}%</b><span>of the area inside the ${ext} is under trees 1 m or taller</span></li></ul>` : ''}
         <p class="note">${EDGE_NOTE}${isFtl ? '' : '<span class="no-print"> The outline is not an FTL boundary.</span>'}</p>` }); }
@@ -356,9 +367,9 @@ export function createStory({ map, S, ctx, hooks }) {
       if ((ok >= 2 && Date.now() - t0 > 500) || Date.now() - t0 > 8000) { clearInterval(veilTimer); v.hidden = true; }
     }, 200);
   }
-  function rain(series, roofM2, buildings, scope) {
+  function rain(series, roofM2, buildings, scope, part = false) {
     const h = $('s-harvest');
-    rainSection($('s-rain'), series, h && roofM2 ? harvestSection(h, roofM2, buildings, scope) : () => {}, scope === 'lake' ? 'lake' : 'area');
+    rainSection($('s-rain'), series, h && roofM2 ? harvestSection(h, roofM2, buildings, scope, part) : () => {}, scope === 'lake' ? 'lake' : 'area');
   }
 
   function city(spot) {
@@ -372,7 +383,7 @@ export function createStory({ map, S, ctx, hooks }) {
     if (F?.e && F.e[0] != null) { addStoryLayers(map); setReliefRange(map, F.e); }
     draw('lake', lakeSteps(spot), { eyebrow: 'Lake', title: lakeName(n.id) });
     const roof = ctx.roof.lake_catchment?.[n.id] || {};
-    rain(series, roof.total_roof_m2 || 0, roof.n_buildings || 0, 'lake');
+    rain(series, F?.ci < 1 ? 0 : roof.total_roof_m2 || 0, roof.n_buildings || 0, 'lake', F?.ci != null);
   }
 
   // ---------------- PDF: one designed A4 page, made here on the device (js/pdf.js) ----------------
@@ -385,7 +396,7 @@ export function createStory({ map, S, ctx, hooks }) {
     const nums = [];
     if (lakeHa) { const [v, u] = areaW(lakeHa); nums.push([v, u, `Lake area${f?.a ? ` (${f.a.toFixed(1)} acres)` : ''}`]); }
     if (catchHa) { const [v, u] = areaW(catchHa); nums.push([v, u, 'Land that feeds the lake']); }
-    if (F?.ca) nums.push([pct(sum(F.b), F.ca).replace('%', ''), '%', 'of that land is built-up, by July 2026']);
+    if (F?.ca && !(builtOn() < 1)) nums.push([pct(sum(F.b), builtOn()).replace('%', ''), '%', F.ci != null ? 'of that land inside HMDA is built-up, by July 2026' : 'of that land is built-up, by July 2026']);
     const mm = parseFloat(txt('#s-rain [data-o=total]')), when = txt('#s-rain [data-o=cap]').split(', ').slice(1).join(', ').replace(/\s*\(.*$/, '');
     if (!isNaN(mm)) nums.push([mm.toFixed(1), 'mm', `Rain on that land, ${when}`]);
     const drop = F?.e && F.e[0] != null && F.e[1] != null ? Math.round(F.e[1] - F.e[0]) : 0;
@@ -400,15 +411,15 @@ export function createStory({ map, S, ctx, hooks }) {
         flow: n.chain.length ? [[lakeName(id), '', 'here'], ...n.chain.slice(0, 6).map((c) => (c.river ? [c.river, dist(c.metres), 'river'] : [lakeName(c.id), dist(c.metres), 'lake']))] : null,
         note: n.chain.length ? 'Distances are along the path the water takes, from this lake.' : 'The data does not show where its water goes next.' }];
     const right = [];
-    if (F?.ca) { const cum = F.b.map((_, i) => sum(F.b.slice(0, i + 1))), sq = cum[cum.length - 1] >= 100;
-      right.push({ h: `Built-up on the land that feeds it · ${sq ? 'sq km' : 'hectares'}`, bars: [BUILT_STEPS.map(String), cum.map((v) => (sq ? v / 100 : v))],
+    if (F?.ca && !(builtOn() < 1)) { const cum = F.b.map((_, i) => sum(F.b.slice(0, i + 1))), sq = cum[cum.length - 1] >= 100;
+      right.push({ h: `Built-up on the land that feeds it${F.ci != null ? ', inside HMDA' : ''} · ${sq ? 'sq km' : 'hectares'}`, bars: [BUILT_STEPS.map(String), cum.map((v) => (sq ? v / 100 : v))],
         rows: [['Buildings (Overture Maps)', roof.n_buildings ? n0(roof.n_buildings) : ''], ['Roads (OpenStreetMap)', !F.o ? `${n0(F.rk)} km` : ''],
-          ['Built-up inside the lake area', F.la ? `${area(sum(F.l))} (${pct(sum(F.l), F.la)})` : ''],
+          ['Built-up inside the lake area', F.la ? `${area(sum(F.l))} (${pct(sum(F.l), F.li ?? F.la)})` : ''],
           ['Under trees 1 m or taller', !F.o && F.t != null ? `${F.t.toFixed(0)}% of that land` : '']] }); }
     const rainRows = [['Rainy days (2.5 mm or more)', li('#s-rain [data-o=rows]', 'Rainy days')], ['Wettest day', li('#s-rain [data-o=rows]', 'Wettest day')],
       ['Could be collected from the roofs', li('#s-harvest .rows', 'Water')]];
     if (rainRows.some((r) => r[1])) right.push({ h: 'Rainfall and rooftop rainwater harvesting', rows: rainRows });
-    return { title: lakeName(id), where: f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '',
+    return { title: lakeName(id), part: partNote(), where: f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '',
       made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
       key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Land that feeds the lake'], ['path', 'Path of the water']],
       nums, left, right,

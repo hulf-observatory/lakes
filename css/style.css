@@ -99,6 +99,7 @@ body.mapmode #steps, body.mapmode #more { display: none; }
 .big { margin: 6px 0 0; font: 700 32px/1.15 var(--font-ui); font-variant-numeric: tabular-nums; }
 .big small { font-size: 16px; font-weight: 400; color: var(--text-2); margin-left: 5px; }
 .step .cap { margin: 2px 0 14px; font-size: 14px; color: var(--muted); }
+.step .part { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid #8F3212; background: #F3F4F6; font-size: 14px; }
 .step .note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .rows { list-style: none; margin: 8px 0 0; padding: 0; }
 .rows li { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; font-size: 14.5px; border-top: 1px solid var(--border); }

@@ -169,6 +169,12 @@ await open('?lake=oc_54563_2598');
 expect('no-sheet lake cards', (await cards()) === 'lake,land,elev,drains,onland,trees,inside,rain,goes,river,end', await cards());
 expect('no-sheet wording', /not an FTL boundary/.test(await card('lake')), (await card('lake')).slice(0, 200));
 
+// 4b. a lake whose catchment crosses the HMDA line: the message at the top, and the percentage over the part inside
+expect('no message on a lake inside HMDA', !(await card('lake')).includes('inside the HMDA area'), (await card('lake')).slice(0, 200));
+await open('?lake=oc_54856_2783');
+expect('part-inside message', (await card('lake')).includes('Only 61% of this lake'), (await card('lake')).slice(0, 200));
+expect('part-inside built-up', (await card('onland')).includes('of the catchment inside HMDA is built-up'), (await card('onland')).slice(0, 160));
+
 // 5. a spot: the map click path (grid lookup → lake)
 await open('?pt=78.4500,17.4200');
 expect('spot', /flows (into|to)/i.test(await evaluate("document.querySelector('#steps .step .eyebrow').innerText")) || /Outside/.test(await evaluate("document.querySelector('#steps .step h2').innerText")), await cards());

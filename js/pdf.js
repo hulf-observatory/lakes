@@ -1,6 +1,6 @@
 // A lake's story as one designed A4 page, made on the person's device: the page is drawn on a canvas (so it looks
 // the same in every browser) and wrapped as a one-page PDF file with two links. Nothing is sent anywhere.
-//   d = { title, where, made, map (canvas or image, or null), key: [[kind, label]], nums: [[value, unit, label]],
+//   d = { title, where, part (a line of warning, or ''), made, map (canvas or image, or null), key: [[kind, label]], nums: [[value, unit, label]],
 //         left: [{ h, rows: [[k, v]], flow: [[name, dist, kind]], note }], right: [...same, or { h, bars: [labels, values] }],
 //         sources, disclaimer, url, sheetUrl }
 
@@ -98,6 +98,7 @@ export async function drawPage(d, colours = []) {
   // name and place
   let y = para(g, d.title, L, T + 9, R - L, { w: 900, pt: 26, lead: 1.15 });
   if (d.where) y = para(g, d.where, L, y + 0.5, R - L, { pt: 10.5, color: TEXT2 });
+  if (d.part) y = para(g, d.part, L, y + 1, R - L, { w: 700, pt: 9, color: '#8F3212' });
   y += 3;
 
   // map: the picture is cut to the frame's shape from its middle
