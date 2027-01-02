@@ -54,9 +54,9 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   stays covered. The hidden map is always 1200 × 700, so the PDF is the same on every device. The foot of the PDF says when it was made and for which email address, which the page gets
   from our server with the token. Each request is recorded with the lake's name (repo `contribute-api`, `datareq.py`).
 - **The PDF itself** (`js/pdf.js`, since 2 Jan 2027): one designed A4 page made on the
-  device. The page is drawn on a canvas (name, map picture, four figures, HMDA sheet rows, water path, built-up
+  device. The page is drawn on a canvas (name, map picture with a key map, four figures, the way from upstream down to the river, HMDA sheet rows, built-up
   bars, rain and harvest, sources, disclaimer) and wrapped as a one-page PDF with two links (this lake, HMDA's
-  sheet). No library, only the link's token is sent, to our own server. It says "lake extent" and leaves out the full tank level and
+  sheet). The key map's lines are in `js/key-map-lines.js`, made by `observatory-work/lakes/pipeline/keymap_lines.py`. No library, only the link's token is sent, to our own server. It says "lake extent" and leaves out the full tank level and
   the words FTL and bund. The browser's own print (Ctrl+P) still uses the print styles.
 - **Get the data** (end card): opens `/data/request/` with five layers chosen (`DATA_FORM` in `js/story.js`; the
   form takes five at most). The lake outlines traced from HMDA's sheets are not offered.

@@ -405,17 +405,19 @@ export function createStory({ map, S, ctx, hooks }) {
     if (F?.ca && !(builtOn() < 1)) nums.push([pct(sum(F.b), builtOn()).replace('%', ''), '%', F.ci != null ? 'of the catchment inside HMDA is built-up, by July 2026' : 'of the catchment is built-up, by July 2026']);
     const mm = parseFloat(txt('#s-rain [data-o=total]')), when = txt('#s-rain [data-o=cap]').split(', ').slice(1).join(', ').replace(/\s*\(.*$/, '');
     if (!isNaN(mm)) nums.push([mm.toFixed(1), 'mm', `Rainfall on the catchment, ${when}`]);
-    const drop = F?.e && F.e[0] != null && F.e[1] != null ? Math.round(F.e[1] - F.e[0]) : 0;
+    // where its water comes from and goes: a count upstream, then the way down to the river. A long way down names the first three lakes.
+    const lakesDown = n.chain.filter((c) => !c.river), end = n.chain.find((c) => c.river), shown = lakesDown.length > 4 ? lakesDown.slice(0, 3) : lakesDown;
+    const flow = [[n.up.length ? `${n0(n.up.length)} ${n.up.length === 1 ? 'lake' : 'lakes'} upstream` : 'No lakes upstream', '', n.up.length ? 'up' : 'none'], [`${lakeName(id)} (this lake)`, '', 'here'],
+      ...shown.map((c) => [lakeName(c.id), dist(c.metres), 'lake']), ...(lakesDown.length > shown.length ? [[`${lakesDown.length - shown.length} more lakes`, '', 'more']] : []),
+      ...(end ? [[`${end.river} (river)`, dist(end.metres), 'river']] : [])];
     const left = [
+      { h: 'Upstream and downstream', flow,
+        note: `The catchment is the land that feeds the lake. ${n.chain.length ? 'Distances are along the flow path, from this lake.' : 'The data does not show where its water goes next.'}` },
       f ? { h: 'HMDA sheet', rows: [['HMDA lake ID', f.id], ['Surveyed on', dmy(f.sd)], ['Bund length printed on the sheet', f.bs ? `${n0(f.bs)} m` : ''],
         ['Preliminary notification', dmy(f.pn) || 'None listed'], ['Final notification', dmy(f.fn) || 'None listed']],
         note: 'Sheet and notification dates from lakes.hmda.gov.in, read on 27 December 2026. For any official use, see the HMDA sheet.' }
         : { h: 'Lake outline', note: src === 'oc' ? 'There is no HMDA sheet for this lake in our set. The outline is from the Government of Telangana water bodies list published on OpenCity.'
-          : 'There is no HMDA sheet for this lake in our set. The outline is the one the earlier Lake Atlas used.' },
-      { h: 'Natural drainage',
-        rows: [['Upstream lakes', n.up.length ? n0(n.up.length) : ''], ['Elevation drop to the lake', drop >= 1 ? `${drop} m` : '']],
-        flow: n.chain.length ? [[lakeName(id), '', 'here'], ...n.chain.slice(0, 6).map((c) => (c.river ? [c.river, dist(c.metres), 'river'] : [lakeName(c.id), dist(c.metres), 'lake']))] : null,
-        note: `The catchment is the land that feeds the lake. ${n.chain.length ? 'Distances are along the flow path, from this lake.' : 'The data does not show where its water goes next.'}` }];
+          : 'There is no HMDA sheet for this lake in our set. The outline is the one the earlier Lake Atlas used.' }];
     const right = [];
     if (F?.ca && !(builtOn() < 1)) { const cum = F.b.map((_, i) => sum(F.b.slice(0, i + 1))), sq = cum[cum.length - 1] >= 100;
       right.push({ h: `Built-up area in the catchment${F.ci != null ? ', inside HMDA' : ''} · ${sq ? 'sq km' : 'hectares'}`, bars: [BUILT_STEPS.map(String), cum.map((v) => (sq ? v / 100 : v))],
@@ -429,8 +431,8 @@ export function createStory({ map, S, ctx, hooks }) {
       time: new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }),
       made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
       key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Catchment'], ['path', 'Flow path']],
-      nums, left, right,
-      sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
+      nums, left, right, spot: F?.c || [(catchBox()[0] + catchBox()[2]) / 2, (catchBox()[1] + catchBox()[3]) / 2],
+      sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Outer Ring Road: TGRAC. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
       disclaimer: DISCLAIMER, url: `https://hyderabad.urbanobservatory.in/lakes/?lake=${encodeURIComponent(id)}`, sheetUrl: f?.pdf || '' };
   }
   const mapReady = new Promise((res) => { if (map.loaded()) res(); else { map.once('idle', res); setTimeout(res, 20000); } });
@@ -451,7 +453,10 @@ export function createStory({ map, S, ctx, hooks }) {
       const el = map.getContainer(), cw = el.clientWidth, ch = el.clientHeight, fr = 180 / 62;        // framed for the shortest picture the page may use
       const px = Math.max(0, (cw - ch * fr) / 2) + 30, py = Math.max(0, (ch - cw / fr) / 2) + 30;
       const bb = catchBox();
-      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: { top: py, bottom: py, left: px, right: px }, maxZoom: 15, duration: 0, pitch: 0, bearing: 0 });
+      // the key map sits in the top right corner: a wide catchment is moved left of it, others stay in the middle
+      const [p0, p1] = [map.project([bb[0], bb[3]]), map.project([bb[2], bb[1]])], wide = Math.abs(p1.x - p0.x) / Math.max(1, Math.abs(p1.y - p0.y));
+      const mm = cw / 180, keyRoom = wide * (62 * mm - 60) > cw - 2 * 32 * mm ? 30 * mm : 0;
+      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: { top: py, bottom: py, left: px, right: px + keyRoom }, maxZoom: 15, duration: 0, pitch: 0, bearing: 0 });
       d.map = await new Promise((res) => { let done = false;
         const snap = () => { if (done) return; done = true;
           const grab = () => { try { const c = document.createElement('canvas'), m = map.getCanvas(); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); res(c); } catch { res(null); } };
