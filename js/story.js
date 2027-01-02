@@ -407,7 +407,7 @@ export function createStory({ map, S, ctx, hooks }) {
           ['Under trees 1 m or taller', !F.o && F.t != null ? `${F.t.toFixed(0)}% of that land` : '']] }); }
     const rainRows = [['Rainy days (2.5 mm or more)', li('#s-rain [data-o=rows]', 'Rainy days')], ['Wettest day', li('#s-rain [data-o=rows]', 'Wettest day')],
       ['Could be collected from the roofs', li('#s-harvest .rows', 'Water')]];
-    if (rainRows.some((r) => r[1])) right.push({ h: 'Rain and rooftop harvest', rows: rainRows });
+    if (rainRows.some((r) => r[1])) right.push({ h: 'Rainfall and rooftop rainwater harvesting', rows: rainRows });
     return { title: lakeName(id), where: f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '',
       made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
       key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Land that feeds the lake'], ['path', 'Path of the water']],
