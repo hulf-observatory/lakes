@@ -14,7 +14,7 @@ Fully static, no build step, no database. Restyled to the observatory design sys
 | App (this repo) | `index.html`, `config.js`, `css/`, `js/`, `vendor/` (MapLibre 5, PMTiles, Lato, Outfit) |
 | Data, ~35 MB | obs-mumbai `/srv/obs/www/lakes/` → `https://api.urbanobservatory.in/lakes/` |
 | Data build | `observatory-work/lakes/build.py` (README there); story figures `pipeline/story_stats.py` → `story.json` |
-| Story layers | FABDEM ground height and the built-up year tiles, read straight from Source Cooperative (`config.js` → `GROUND`, `BUILT`) |
+| Story layers | FABDEM ground height and the built-up year tiles, read from our server beside `lakes.pmtiles` (`config.js` → `GROUND`, `BUILT`); copies of the open files on Source Cooperative, which was slow |
 | Rain, every 15 min | `live-feed/lakes_rain.py` → `/srv/obs/www/lakes/rain.json` |
 | nginx for the data | `observatory-work/server/api/nginx-obs-api.conf`, `location /lakes/` |
 

@@ -33,10 +33,12 @@ export const RUNOFF = 0.8;
 // Story layers, read straight from the observatory's files on Source Cooperative (range requests, no tile server).
 // GROUND: FABDEM ground height, terrarium-encoded. BUILT: the year each 10 m square was first built-up, red channel
 // = year - 1980 (5 = 1985 or earlier ... 46 = first half of 2026), transparent = never built.
-const COOP = "https://data.source.coop/hyderabad-urban-observatory";
-export const GROUND = { url: `${COOP}/water-terrain/2026-12-31/raster/elevation_terrain.pmtiles`, minzoom: 8, maxzoom: 12,
+// Both are read from our own server, beside lakes.pmtiles: copies of the open files on Source Cooperative
+// (hyderabad-urban-observatory/water-terrain and /built-up, release 2026-12-31), which answered slowly (0.5 to 3.7 s
+// a piece) and told the browser to keep nothing. A new release there means new copies here.
+export const GROUND = { url: `${DATA_URL}/elevation_terrain.pmtiles`, minzoom: 8, maxzoom: 12,
                         attribution: "Elevation: FABDEM V1-2, University of Bristol, CC BY-NC-SA 4.0" };
-export const BUILT = { url: `${COOP}/built-up/2026-12-31/raster/builtup_first_year_encoded.pmtiles`, minzoom: 8, maxzoom: 14,
+export const BUILT = { url: `${DATA_URL}/builtup_first_year_encoded.pmtiles`, minzoom: 8, maxzoom: 14,
                        bounds: [77.995119, 16.957718, 79.055986, 17.902873],
                        attribution: "Built-up: World Settlement Footprint, DLR and MindEarth, CC BY 4.0",
                        // five-year steps (the last one runs to July 2026), each with its red: light = older
