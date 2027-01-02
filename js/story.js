@@ -39,10 +39,15 @@ const BUILT_NOTE = 'Built-up is read from satellite images: in 30 m squares up t
 const GROUND_NOTE = 'Ground height from FABDEM (University of Bristol), a 30 m model with buildings and trees taken out.';
 const EDGE_NOTE = 'Counted from satellite data in 10 m squares (30 m before 2016), so a square on the edge can be counted by mistake. This is not a survey of buildings.';
 // the request form opens with these layers ticked (ids from the data site's layers.json; the form takes 5 at most)
-// the story as a PDF is asked for in the same form; the emailed link opens the lake with &pdf=1, and only then does the
-// story carry the Download button (for that lake only). The address loses the pdf=1 at once, so it is not shared on.
+// the story as a PDF is asked for in the same form; the emailed link opens the lake with #pdf=<the link's token>, and
+// only then does the story carry the Download button (for that lake only). The address loses the token at once, so it is
+// not shared on. With the token the page asks our server whose link it is, for the small line at the foot of the PDF.
 const PDF_FORM = 'https://hyderabad.urbanobservatory.in/data/request/?lake=';
-const PDF_FOR = ((q) => (q.get('pdf') === '1' ? q.get('lake') : null))(new URLSearchParams(location.search));
+const PDF_TOKEN = location.hash.match(/^#pdf=([A-Za-z0-9_-]{20,64})$/)?.[1] || '';
+const PDF_FOR = PDF_TOKEN ? new URLSearchParams(location.search).get('lake') : null;
+if (PDF_TOKEN) history.replaceState(null, '', location.pathname + location.search);
+// local preview: ?api=local talks to the server running on this computer
+const PDF_API = `${/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && /[?&]api=local\b/.test(location.search) ? 'http://127.0.0.1:8091' : 'https://api.urbanobservatory.in'}/contribute/data/get/`;
 const DATA_FORM = 'https://hyderabad.urbanobservatory.in/data/request/?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain';
 const DISCLAIMER ='This page is made by the Hyderabad Urban Observatory from public data and is for information only. It is not an official or legal record and must not be used to decide ownership, boundaries or encroachment. The lake extent, the catchment and the flow paths are worked out from published maps and elevation models and can be wrong. Built-up land is read from satellite data in 10 m and 30 m squares and can be wrong, most of all at the edges. For the official lake map, see HMDA (lakes.hmda.gov.in).';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -150,7 +155,7 @@ export function createStory({ map, S, ctx, hooks }) {
     const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF) ↗</a>` : '';
 
     if (PDF_FOR === id) out.push({ key: 'pdf', noPrint: true, html: `<p class="eyebrow">Your PDF</p><h2>${name}</h2>
-      <p>The page is made on your device, with the latest rain. It can take up to 20 seconds.</p>
+      <p>The page is made on your device, with the latest rain. It can take up to 20 seconds. Your email address is printed in small letters at the bottom.</p>
       <div class="acts"><button type="button" class="btn ink" data-act="pdf">Download the PDF</button></div>
       <p class="note">Scroll on for the lake's story.</p>` });
 
@@ -430,6 +435,7 @@ export function createStory({ map, S, ctx, hooks }) {
       ['Could be collected from the roofs', li('#s-harvest .rows', 'Water')]];
     if (rainRows.some((r) => r[1])) right.push({ h: 'Rainfall and rooftop rainwater harvesting', rows: rainRows });
     return { title: lakeName(id), part: partNote(), where: f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '',
+      time: new Date().toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true }),
       made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
       key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Land that feeds the lake'], ['path', 'Path of the water']],
       nums, left, right,
@@ -442,9 +448,15 @@ export function createStory({ map, S, ctx, hooks }) {
     if (kind !== 'lake' || making) return;
     making = true;
     const label = btn?.textContent; if (btn) { btn.textContent = 'Making the PDF…'; btn.disabled = true; }
+    let sorry = 'The PDF could not be made. Please try again.';
+    document.querySelectorAll('#steps .pdf-sorry').forEach((x) => x.remove());
     try {
+      const r = await fetch(`${PDF_API}${PDF_TOKEN}/for`, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+      if (r.status === 404) sorry = `This link has expired. <a href="${PDF_FORM}${encodeURIComponent(n.id)}">Ask for the PDF again</a>.`;
+      const who = r.ok ? await r.json() : null;
+      if (!who || who.lake !== n.id) throw new Error(`whose link: ${r.status}`);
       const { drawPage, pagePdf } = await import('./pdf.js');
-      const d = pdfData();
+      const d = pdfData(); d.forWhom = who.email;
       // browsers stop drawing a page whose tab is not in front: wait until the person is back
       if (document.hidden) await new Promise((res) => document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); res(); } }));
       await mapReady;                            // pressed while the page is still opening: the map would be caught half way
@@ -466,7 +478,7 @@ export function createStory({ map, S, ctx, hooks }) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
       a.download = `${d.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'lake'}-lake-atlas.pdf`;
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-    } catch (e) { console.error(e); if (btn) btn.insertAdjacentHTML('afterend', '<span class="note" role="status"> The PDF could not be made. Please try again.</span>'); }
+    } catch (e) { console.error(e); if (btn) btn.insertAdjacentHTML('afterend', `<span class="note pdf-sorry" role="status"> ${sorry}</span>`); }
     if (btn) { btn.textContent = label; btn.disabled = false; }
     making = false; cur = -1; onScroll();
   }

@@ -2,7 +2,7 @@
 // the same in every browser) and wrapped as a one-page PDF file with two links. Nothing is sent anywhere.
 //   d = { title, where, part (a line of warning, or ''), made, map (canvas or image, or null), key: [[kind, label]], nums: [[value, unit, label]],
 //         left: [{ h, rows: [[k, v]], flow: [[name, dist, kind]], note }], right: [...same, or { h, bars: [labels, values] }],
-//         sources, disclaimer, url, sheetUrl }
+//         sources, disclaimer, url, sheetUrl, time, forWhom (the email address the PDF was asked with) }
 
 const MM = 8;                                   // canvas dots per millimetre (about 200 dpi)
 const W = 210, H = 297, L = 15, R = 195, T = 14;
@@ -147,7 +147,8 @@ export async function drawPage(d, colours = []) {
   g.font = font(400, 7);
   const fw = R - L, lh = 7 * PT * 1.4;
   const src = wrap(g, `Sources. ${d.sources}`, fw), dis = wrap(g, `Disclaimer. ${d.disclaimer}`, fw);
-  const linkLines = 1 + (d.sheetUrl ? 1 : 0);
+  const whom = d.forWhom ? wrap(g, `Made on ${d.made}, ${d.time}, for ${d.forWhom}`, fw) : [];
+  const linkLines = 1 + (d.sheetUrl ? 1 : 0) + whom.length;
   let fy = H - 11 - (src.length + dis.length + linkLines) * lh - 2;
   const footTop = fy - 4;
   rule(g, L, R, fy - 2);
@@ -163,6 +164,7 @@ export async function drawPage(d, colours = []) {
     links.push({ url, x: L + lw, y: fy - lh, w: g.measureText(text).width, h: lh }); };
   link('This lake in the Lake Atlas: ', d.url.replace(/^https?:\/\//, ''), d.url);
   if (d.sheetUrl) link('HMDA\u2019s sheet for this lake: ', d.sheetUrl.replace(/^https?:\/\//, '').slice(0, 110), d.sheetUrl);
+  for (const ln of whom) { fy += lh; g.font = font(400, 7); g.fillStyle = MUTED; g.textAlign = 'left'; g.fillText(ln, L, fy - 0.5, fw); }
   return end - 4.2 - footTop;                                       // more than 0: the columns ran into the foot
   };
   const over = render(84);

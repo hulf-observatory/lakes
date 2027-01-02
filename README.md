@@ -49,12 +49,13 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   height there; otherwise it is a row with a note (319 of 2,769 sheets: many use their own mark, e.g. 100.00 m). A
   level above 1,000 m is left out (Medchal Cheruvu, ftl_2308, reads 8072.30: the reading needs a look).
 - **PDF, by form and email** (2 Jan 2027): "Get this story as a PDF" opens the data request form with the lake chosen
-  (`/data/request/?lake=<id>`). The emailed link opens the lake with `&pdf=1`; only then the story starts with a "Your PDF"
-  card and its Download button. Each request is recorded with the lake's name (repo `contribute-api`, `datareq.py`).
+  (`/data/request/?lake=<id>`). The emailed link opens the lake with `#pdf=<token>`; only then the story starts with a "Your PDF"
+  card and its Download button. The foot of the PDF says when it was made and for which email address, which the page gets
+  from our server with the token. Each request is recorded with the lake's name (repo `contribute-api`, `datareq.py`).
 - **The PDF itself** ("Download the PDF", `js/pdf.js`, since 2 Jan 2027): one designed A4 page made on the
   device. The page is drawn on a canvas (name, map picture, four figures, HMDA sheet rows, water path, built-up
   bars, rain and harvest, sources, disclaimer) and wrapped as a one-page PDF with two links (this lake, HMDA's
-  sheet). No library, nothing sent anywhere. It says "lake extent" and leaves out the full tank level and
+  sheet). No library, only the link's token is sent, to our own server. It says "lake extent" and leaves out the full tank level and
   the words FTL and bund. The browser's own print (Ctrl+P) still uses the print styles.
 - **Get the data** (end card): opens `/data/request/` with five layers chosen (`DATA_FORM` in `js/story.js`; the
   form takes five at most). The lake outlines traced from HMDA's sheets are not offered.
