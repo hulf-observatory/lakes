@@ -23,9 +23,12 @@ export const lakeCount = () => Object.values(G).filter((r) => r.h).length;
 // HMDA lakes with a bounding box, for the search: {id: bbox}
 export const hmdaLakes = () => Object.fromEntries(Object.entries(G).filter(([, r]) => r.h && r.bb).map(([id, r]) => [id, r.bb]));
 
-// The lake's own name where the data has one (n, from the HMDA FTL sheets and the state list); otherwise its number:
+// The lake's own name where the data has one (n, from the HMDA FTL sheets and the state list, else OpenStreetMap); otherwise its number:
 // "lake_00928" → "Lake 928"
 export const lakeName = (id) => { const m = /_(\d+)$/.exec(id || ''); return G?.[id]?.n || (m ? `Lake ${parseInt(m[1], 10)}` : id); };
+
+// where a name came from when it is not the lake's own source: 'osm' = OpenStreetMap (one named water on one lake)
+export const nameSource = (id) => G?.[id]?.ns || '';
 
 export function walk(id) {
   const rec = G[id];

@@ -14,7 +14,7 @@
 
 import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
 import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, showTrees, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
-import { lakeName } from './network.js';
+import { lakeName, nameSource } from './network.js';
 import { rainSection, harvestSection } from './panel.js';
 
 const $ = (id) => document.getElementById(id);
@@ -217,7 +217,7 @@ export function createStory({ map, S, ctx, hooks }) {
       <div class="no-print getdata"><p class="eyebrow">Get the data</p>
         <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers ↗</a></div>
         <p class="note">Lakes and tanks, natural drainage, catchments and elevation, for the whole Hyderabad area and not cut to this lake. The form opens with these chosen, you can change them there, and the links come by email. The lake outlines traced from HMDA's sheets are not offered yet.</p></div>
-      <p class="note"><b>Sources.</b> ${isFtl ? '<span class="no-print">Lake outline and bund: HMDA FTL sheet.</span><span class="print-only">Lake extent: HMDA.</span>' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana.</p>
+      <p class="note"><b>Sources.</b> ${isFtl ? '<span class="no-print">Lake outline and bund: HMDA FTL sheet.</span><span class="print-only">Lake extent: HMDA.</span>' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana.</p>
       <p class="note print-only"><b>Disclaimer.</b> ${DISCLAIMER}</p>` });
     return out;
   }
@@ -412,7 +412,7 @@ export function createStory({ map, S, ctx, hooks }) {
       made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
       key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Land that feeds the lake'], ['path', 'Path of the water']],
       nums, left, right,
-      sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
+      sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
       disclaimer: DISCLAIMER, url: `https://hyderabad.urbanobservatory.in/lakes/?lake=${encodeURIComponent(id)}`, sheetUrl: f?.pdf || '' };
   }
   let making = false;
