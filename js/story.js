@@ -168,9 +168,9 @@ export function createStory({ map, S, ctx, hooks }) {
         <div class="ramp"></div><div class="ramp-l"><span>lower · ${Math.round(F.e[0])} m</span><span>higher · ${Math.round(Math.max(F.e[1], F.e[0]))} m</span></div>
         <p class="note">Heights above sea level. ${GROUND_NOTE}</p>` }); }
 
-    out.push({ key: 'drains', html: `<p class="eyebrow">Drains</p>${n.up.length ? big(n.up.length, `${n.up.length === 1 ? 'lake' : 'lakes'} further up ${n.up.length === 1 ? 'drains' : 'drain'} into it`) : ''}
+    out.push({ key: 'drains', html: `<p class="eyebrow">Natural drainage</p>${n.up.length ? big(n.up.length, `${n.up.length === 1 ? 'lake' : 'lakes'} further up ${n.up.length === 1 ? 'drains' : 'drain'} into it`) : ''}
       <p class="cap">Each blue line is a path where the ground gathers rain from at least 1 hectare of land. Thicker lines gather more.</p>
-      <ul class="key"><li><i class="drain"></i>Path of the rain</li></ul>
+      <ul class="key"><li><i class="drain"></i>Natural drainage</li></ul>
       <p class="note">${FLOW_NOTE}</p>` });
 
     if (F && F.ca) { const tot = sum(F.b);
@@ -209,7 +209,7 @@ export function createStory({ map, S, ctx, hooks }) {
 
     if (n.outlet) out.push({ key: 'river', html: `<p class="eyebrow">Outlet</p>${big(dist(n.metres), `to the ${n.outlet.river}`)}
       <p class="cap">The orange dot is where the water from ${name} meets the river</p>
-      <ul class="key"><li><i class="dot"></i>Meets the river</li></ul>` });
+      <ul class="key"><li><i class="dot"></i>River confluence</li></ul>` });
 
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
       <div class="acts"><button type="button" class="btn ink" data-act="pdf">Download this story as a PDF</button>${sheetBtn}
