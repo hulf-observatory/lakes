@@ -35,6 +35,9 @@ a:hover { text-decoration-color: var(--ink); }
 .brand-logo svg { display: block; width: 100%; height: 100%; }
 .brand-txt { display: flex; flex-direction: column; min-width: 0; }
 .brand-wm { all: unset; cursor: pointer; font: 400 13.5px/1.1 var(--font-brand); letter-spacing: .18em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+/* the name looks the same, but the area that takes a tap reaches up to the standard button height */
+.brand-wm { position: relative; }
+.brand-wm::after { content: ''; position: absolute; left: -6px; right: -10px; bottom: -1px; top: calc(100% - var(--ctl-h)); }
 .brand-sub { font: 400 12px/1.3 var(--font-ui); letter-spacing: .02em; color: var(--muted); margin-top: 3px; text-decoration: none; }
 .spacer { flex: 1; }
 .topact { display: flex; align-items: center; gap: 8px; }
