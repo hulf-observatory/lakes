@@ -82,7 +82,10 @@ export function createStory({ map, S, ctx, hooks }) {
     const C = S?.city, out = [], rv = ctx.rivers;
     out.push({ key: 'c-lakes', html: `<p class="eyebrow">Lakes</p>${big(n0(ctx.lakeCount), 'lakes in HMDA')}
       ${C ? `<p class="cap">HMDA covers ${area(C.area)}</p>` : ''}
-      ${C ? `<ul class="rows">${row('With an FTL boundary from HMDA', n0(C.ftl))}</ul>` : ''}` });
+      ${C ? `<ul class="rows">${row('With an FTL boundary from HMDA', n0(C.ftl))}
+        ${C.la ? row('Lake area, all lakes together', `${area(C.la)} · ${pct(C.la, C.area)} of HMDA`) : ''}
+        ${C.ca ? row('Catchments, all together', `${area(C.ca)} · ${pct(C.ca, C.area)} of HMDA`) : ''}</ul>
+        ${C.ca ? '<p class="note">A catchment is the land whose rain flows into a lake. Catchments sit inside each other, so they are merged here, not added up.</p>' : ''}` : ''}` });
     out.push({ key: 'c-elev', html: `<p class="eyebrow">Elevation</p><p class="cap">Rain runs downhill, from the brown to the green</p>
       <div class="ramp"></div><div class="ramp-l"><span>lower</span><span>higher</span></div>
       <p class="note">${GROUND_NOTE}</p>` });
@@ -94,6 +97,8 @@ export function createStory({ map, S, ctx, hooks }) {
       out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up</p>${big(pct(tot, C.area), 'of HMDA is built-up')}
         <p class="cap">${area(tot)} of the ${area(C.area)}, by July 2026</p>
         ${chart(C.b, 'Built-up')}${BUILT_KEY}
+        ${C.cb ? `<ul class="rows">${row('Built-up in the catchments', `${area(sum(C.cb))} · ${pct(sum(C.cb), C.ca)} of them`)}
+          ${row('Built-up inside the lake areas', `${area(sum(C.lb))} · ${pct(sum(C.lb), C.la)} of them`)}</ul>` : ''}
         <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red. ${BUILT_NOTE} ${area(C.ba)} of it has an assumed year, not a measured one.</p>` }); }
     out.push({ key: 'c-rain', html: `<div id="s-rain"></div>${weatherLink}${rainNote}` });
     out.push({ key: 'c-harvest', html: '<div id="s-harvest"></div>' });
@@ -255,6 +260,17 @@ export function createStory({ map, S, ctx, hooks }) {
     scrollTo(0, 0);
     onScroll();
     first = false;
+    if (inStory()) veil();
+  }
+  // a story waits for its map: everything is greyed out under a "Loading the map" note until the pieces for the
+  // first view are in (the hidden story layers too), or 15 seconds have passed
+  let veilTimer = null;
+  function veil() {
+    const v = $('veil'), off = () => { clearTimeout(veilTimer); v.hidden = true; map.off('idle', off); };
+    clearTimeout(veilTimer); map.off('idle', off);
+    v.hidden = false;
+    veilTimer = setTimeout(off, 15000);
+    setTimeout(() => { if (map.loaded() && !map.isMoving() && map.areTilesLoaded()) off(); else map.on('idle', off); }, 400);
   }
   function rain(series, roofM2, buildings, scope) {
     const h = $('s-harvest');
