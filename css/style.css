@@ -83,6 +83,8 @@ body.mapmode #steps, body.mapmode #more { display: none; }
 .btn.ink { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
 .btn.ink:hover { background: #000; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.getdata { margin-top: 22px; }
+.getdata .acts { margin-top: 10px; }
 
 /* ---------- cards ---------- */
 .step { margin: 0 0 12px; padding: 22px 22px 24px; background: rgba(255,255,255,.97); border-radius: var(--r-float); box-shadow: var(--shadow-float); }
@@ -115,6 +117,7 @@ body.mapmode #steps, body.mapmode #more { display: none; }
 .key i.path { border-color: var(--w5); }
 .key i.dot { width: 11px; height: 11px; border: 2px solid #fff; border-radius: 50%; background: var(--outlet); box-shadow: 0 0 0 1px var(--border-2); }
 .key i.sq { width: 12px; height: 12px; border: 0; border-radius: 2px; }
+.key i.sq.tree { background: #3C8D4F; }
 .flow { list-style: none; margin: 8px 0 0; padding: 0; }
 .flow li { position: relative; padding: 5px 0 5px 22px; font-size: 14.5px; display: flex; justify-content: space-between; gap: 12px; }
 .flow li::before { content: ''; position: absolute; left: 6px; top: 0; bottom: 0; width: 2px; background: var(--w5); }
@@ -147,7 +150,14 @@ body.story #storybar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; 
   background: var(--ink); color: #fff; }
 #storybar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; padding-left: 8px; }
 #storybar b small { display: block; font: 900 12px/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: #9CA3AF; }
-#back { background: #fff; border-color: #fff; color: var(--ink); font-weight: 700; padding: 0 16px; }
+#back { background: #fff; border-color: #fff; color: var(--ink); font-weight: 700; padding: 0 16px; gap: 8px; }
+#sb-home { display: flex; align-items: center; justify-content: center; width: var(--ctl-h); height: var(--ctl-h); flex: none; }
+#sb-menu { flex: none; }
+#sb-menu .btn-plain { color: var(--ink); background: #fff; border-color: #fff; font-weight: 700; font-size: 15px; padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* a built-up card is held in place while the page scrolls through its box and the map steps through the years */
+.hold::after { content: ''; display: block; height: 110vh; }       /* the stretch the card is held for */
+.hold > .step { position: sticky; }
+body .hold > .step:first-of-type { margin-top: 0; }
 .dots { display: flex; gap: 5px; width: 100%; }
 .dots i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); }
 .dots i.on { background: #fff; }
@@ -318,6 +328,9 @@ body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
   body.story #storybar { padding: 8px 10px; }
   #storybar b { font-size: 15px; padding-left: 2px; }
   #back { padding: 0 10px; font-size: 14px; }
+  #sb-menu .btn-plain { padding: 0 10px; font-size: 14px; }
+  #sb-home { display: none; }                                   /* Home is in the menu */
+  .hold::after { height: 130vh; }
   body.story #map-wrap { top: 58px; left: 0; right: 0; bottom: 0; border-radius: 0; }
   body.story #tools, body.story #legend { left: 8px; }
   #more { left: 0; width: 100%; bottom: 12px; }
@@ -340,6 +353,8 @@ body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
   .print-head h1 { margin: 0; font: 700 26px/1.2 var(--font-ui); }
   .print-head p { margin: 4px 0 10px; color: var(--muted); font-size: 12.5px; }
   .print-head img { display: block; width: 100%; max-height: 95mm; object-fit: cover; border: 1px solid var(--border); }
+  .hold::after { display: none; }
+  .hold > .step { position: static; }
   .step, body.story .step { margin: 0 !important; padding: 14px 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; break-inside: avoid; }
   .fig { max-width: 120mm; }
   .fig .bar.off { opacity: 1; }

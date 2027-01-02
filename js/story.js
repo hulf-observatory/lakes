@@ -13,7 +13,7 @@
 // above the switch says this.
 
 import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
-import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
+import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, showTrees, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
 import { lakeName } from './network.js';
 import { rainSection, harvestSection } from './panel.js';
 
@@ -34,10 +34,13 @@ const tile = (v, t) => `<li><b>${esc(v)}</b><span>${esc(t)}</span></li>`;
 const big = (v, t) => `<div class="big">${esc(v)}<small>${esc(t)}</small></div>`;
 const fmtTime = (s) => { const d = new Date(s); return isNaN(d) ? s : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); };
 const BUILT_KEY = `<ul class="key"><li><i class="sq" style="background:${BUILT_REDS[0]}"></i>Built earlier</li><li><i class="sq" style="background:${BUILT_REDS[5]}"></i>Built later</li><li><i class="sq" style="background:${BUILT_REDS[8]}"></i>Newest</li></ul>`;
+const TREE_KEY = '<ul class="key"><li><i class="sq tree"></i>Trees 1 m or taller</li></ul>';
 const BUILT_NOTE = 'Built-up is read from satellite images: in 30 m squares up to 2015 and 10 m squares from 2016.';
 const GROUND_NOTE = 'Ground height from FABDEM (University of Bristol), a 30 m model with buildings and trees taken out.';
 const EDGE_NOTE = 'Counted from satellite data in 10 m squares (30 m before 2016), so a square on the edge can be counted by mistake. This is not a survey of buildings.';
-const DISCLAIMER = 'This page is made by the Hyderabad Urban Observatory from public data and is for information only. It is not an official or legal record and must not be used to decide ownership, boundaries or encroachment. The lake extent, the catchment and the flow paths are worked out from published maps and elevation models and can be wrong. Built-up land is read from satellite data in 10 m and 30 m squares and can be wrong, most of all at the edges. For the official lake map, see HMDA (lakes.hmda.gov.in).';
+// the request form opens with these layers ticked (ids from the data site's layers.json; the form takes 5 at most)
+const DATA_FORM = 'https://hyderabad.urbanobservatory.in/data/request/?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain';
+const DISCLAIMER ='This page is made by the Hyderabad Urban Observatory from public data and is for information only. It is not an official or legal record and must not be used to decide ownership, boundaries or encroachment. The lake extent, the catchment and the flow paths are worked out from published maps and elevation models and can be wrong. Built-up land is read from satellite data in 10 m and 30 m squares and can be wrong, most of all at the edges. For the official lake map, see HMDA (lakes.hmda.gov.in).';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const FLOW_NOTE = 'Worked out from a 15 m ground elevation model (Google GEM-15). It shows where the ground sends water; built drains and pipes are not in it.';
 
@@ -106,8 +109,8 @@ export function createStory({ map, S, ctx, hooks }) {
       <ul class="rows">${rv.slice(0, 5).map(([r, k]) => row(r, `${n0(k)} lakes`)).join('')}</ul>
       <p class="note">${FLOW_NOTE}</p>` });
     if (C && ex.lake) out.push({ key: 'c-xlake', html: exLake() });
-    if (C?.lb) out.push({ key: 'c-inlakes', html: `<p class="eyebrow">Built-up inside lakes · HMDA</p>${big(area(sum(C.lb)), 'inside lake areas shows as built-up')}
-      <p class="cap">${pct(sum(C.lb), C.la)} of the ${area(C.la)} of lake area in HMDA, by July 2026</p>
+    if (C?.lb) out.push({ key: 'c-inlakes', html: `<p class="eyebrow">Built-up inside lakes · HMDA</p>${big(pct(sum(C.lb), C.la), 'of the lake area in HMDA shows as built-up')}
+      <p class="cap">${area(sum(C.lb))} of the ${area(C.la)} of lake area, by July 2026</p>
       ${chart(C.lb, 'Built-up inside lake areas')}${BUILT_KEY}
       <p class="note">Keep scrolling: the map adds the built-up land five years at a time. ${EDGE_NOTE}</p>` });
     if (C && ex.catch) out.push({ key: 'c-xcatch', html: exCatch() });
@@ -140,12 +143,18 @@ export function createStory({ map, S, ctx, hooks }) {
           : 'There is no HMDA FTL sheet for this lake in our set. The outline on the map is the one the earlier Lake Atlas used. It is not an FTL boundary.'}</p>
       <ul class="key no-print"><li><i></i>${isFtl ? 'FTL boundary (HMDA sheet)' : src === 'oc' ? 'Lake outline (OpenCity)' : 'Lake outline'}</li>${isFtl ? '<li><i class="bund"></i>Bund</li>' : ''}</ul>` });
 
-    if (f) out.push({ key: 'sheet', noPrint: true, html: `<p class="eyebrow">FTL sheet</p>${f.lv ? big(f.lv.toFixed(2), 'm, full tank level') : ''}
-      <ul class="rows">${row('HMDA lake ID', f.id)}${row('Surveyed on', dmy(f.sd))}${row('Full tank level', f.lv ? `${f.lv.toFixed(2)} m` : '')}
+    // The level is shown as the sheet prints it. Some sheets measure it from their own mark and not from sea level,
+    // and a few were read wrongly: it leads the card only when it is within 30 m of the ground height here, and a
+    // level above 1,000 m (higher than any ground in the area) is left out.
+    const lv = f?.lv && f.lv < 1000 ? f.lv : 0, ground = F?.e?.[0];
+    const lvNear = lv && ground != null && Math.abs(lv - ground) <= 30;
+    if (f) out.push({ key: 'sheet', noPrint: true, html: `<p class="eyebrow">FTL sheet</p>${lvNear ? big(lv.toFixed(2), 'm, full tank level') : ''}
+      <ul class="rows">${row('HMDA lake ID', f.id)}${row('Surveyed on', dmy(f.sd))}${row('Full tank level printed on the sheet', lv ? `${lv.toFixed(2)} m` : '')}
         ${row('Area printed on the sheet', f.ash ? `${f.ash.toFixed(1)} acres` : '')}${row('Area of the outline on this map', f.a ? `${f.a.toFixed(1)} acres` : '')}
         ${row('Bund length printed on the sheet', f.bs ? `${n0(f.bs)} m` : '')}
         ${row('Preliminary notification', dmy(f.pn) || 'None listed')}${row('Final notification', dmy(f.fn) || 'None listed')}</ul>
       ${sheetBtn ? `<div class="acts">${sheetBtn}</div>` : ''}
+      ${lv && !lvNear && ground != null ? `<p class="note">The level printed on the sheet is far from the ground height here (${Math.round(ground)} m above sea level), so it may be measured from the sheet's own mark and not from sea level.</p>` : ''}
       <p class="note">Sheet and notification dates from lakes.hmda.gov.in, read on 27 December 2026. The outline was traced from the sheet by us and was not checked by a person for every lake. For any official use, see the HMDA sheet.</p>` });
 
     if (catchHa) { const [cv, cu] = areaW(catchHa);
@@ -166,21 +175,27 @@ export function createStory({ map, S, ctx, hooks }) {
 
     if (F && F.ca) { const tot = sum(F.b);
       const tiles = [roof.n_buildings ? tile(n0(roof.n_buildings), 'buildings (Overture Maps)') : '',
-        !F.o ? tile(`${n0(F.rk)} km`, 'of roads (OpenStreetMap)') : '',
-        !F.o && F.t != null ? tile(`${F.t.toFixed(0)}%`, 'under trees 1 m or taller (Meta and WRI canopy height)') : ''].join('');
+        !F.o ? tile(`${n0(F.rk)} km`, 'of roads (OpenStreetMap)') : ''].join('');
       out.push({ key: 'onland', html: `<p class="eyebrow">Built-up</p>
-        <ul class="tiles two">${F.la ? tile(pct(sum(F.l), F.la), 'of the lake area shows as built-up') : ''}${tile(pct(tot, F.ca), 'of the catchment is built-up')}</ul>
-        <p class="cap">In the catchment: ${area(tot)} of the ${area(F.ca)}, by July 2026</p>
+        ${big(pct(tot, F.ca), 'of the catchment is built-up')}
+        <p class="cap">${area(tot)} of the ${area(F.ca)} of land that feeds the lake, by July 2026</p>
         ${chart(F.b, 'Built-up in the catchment')}${BUILT_KEY}
         <p class="note">Keep scrolling: the map adds the built-up land five years at a time, newer land in darker red.</p>
         ${tiles ? `<ul class="tiles">${tiles}</ul>` : ''}
         <p class="note">${BUILT_NOTE}${F.ba ? ` ${area(F.ba)} of it has an assumed year, not a measured one.` : ''}</p>` }); }
 
-    if (F && F.la) { const tot = sum(F.l), [tv, tu] = areaW(tot);
-      out.push({ key: 'inside', html: `<p class="eyebrow">Lake area</p>${big(tv, tu)}
-        <p class="cap">${pct(tot, F.la)} of the ${area(F.la)} inside the ${ext} shows as built-up by July 2026</p>
-        ${tot ? chart(F.l, 'Built-up inside the lake area') : ''}
-        ${F.tl != null ? `<ul class="tiles"><li><b>${F.tl.toFixed(0)}%</b><span>of the area inside the ${ext} is under trees 1 m or taller</span></li></ul>` : ''}
+    // trees get their own card after built-up, and the map shows only the trees
+    if (F && F.ca && !F.o && F.t != null) out.push({ key: 'trees', html: `<p class="eyebrow">Trees</p>${big(`${F.t.toFixed(0)}%`, 'of the catchment is under trees')}
+        <p class="cap">Trees 1 m or taller, on the land that feeds the lake</p>
+        ${F.tl != null ? `<ul class="rows"><li><span>Inside the ${ext}</span><b>${F.tl.toFixed(0)}% under trees</b></li></ul>` : ''}
+        ${TREE_KEY}
+        <p class="note">Green squares on the map are about 10 m across and are shown where a fifth or more of the square is under trees. From the Meta and WRI canopy height map, counted by Hyderabad Urban Observatory.</p>` });
+
+    if (F && F.la) { const tot = sum(F.l);
+      out.push({ key: 'inside', html: `<p class="eyebrow">Lake area</p>${big(pct(tot, F.la), 'of the lake area shows as built-up')}
+        <p class="cap">${area(tot)} of the ${area(F.la)} inside the ${ext}, by July 2026</p>
+        ${tot ? chart(F.l, 'Built-up inside the lake area') : ''}${tot ? BUILT_KEY : ''}
+        ${F.tl != null && (F.o || F.t == null) ? `<ul class="tiles"><li><b>${F.tl.toFixed(0)}%</b><span>of the area inside the ${ext} is under trees 1 m or taller</span></li></ul>` : ''}
         <p class="note">${EDGE_NOTE}${isFtl ? '' : '<span class="no-print"> The outline is not an FTL boundary.</span>'}</p>` }); }
 
     out.push({ key: 'rain', html: `<div id="s-rain"></div>${weatherLink}<hr><div id="s-harvest"></div>${rainNote}` });
@@ -199,6 +214,9 @@ export function createStory({ map, S, ctx, hooks }) {
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
       <div class="acts"><button type="button" class="btn ink" data-act="pdf">Download this story as a PDF</button>${sheetBtn}
         <button type="button" class="btn" data-act="back">Start again</button></div>
+      <div class="no-print getdata"><p class="eyebrow">Get the data</p>
+        <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers ↗</a></div>
+        <p class="note">Lakes and tanks, natural drainage, catchments and elevation, for the whole Hyderabad area and not cut to this lake. The form opens with these chosen, you can change them there, and the links come by email. The lake outlines traced from HMDA's sheets are not offered yet.</p></div>
       <p class="note"><b>Sources.</b> ${isFtl ? '<span class="no-print">Lake outline and bund: HMDA FTL sheet.</span><span class="print-only">Lake extent: HMDA.</span>' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana.</p>
       <p class="note print-only"><b>Disclaimer.</b> ${DISCLAIMER}</p>` });
     return out;
@@ -241,12 +259,13 @@ export function createStory({ map, S, ctx, hooks }) {
     const inLake = ['inside', 'c-xlake', 'c-inlakes'].includes(k);
     lakeLook(map, {
       lakeFill: inLake ? 0.12 : 0.9,             // built-up inside a lake must show through the lake's blue
-      catchFill: k === 'land' || k === 'end' ? 0.3 : k === 'elev' || k === 'drains' ? 0 : 0.1,
-      drains: !['lake', 'sheet', 'land', 'elev'].includes(k),
+      catchFill: k === 'land' || k === 'end' ? 0.3 : k === 'elev' || k === 'drains' || k === 'trees' ? 0 : 0.1,
+      drains: !['lake', 'sheet', 'land', 'elev', 'trees'].includes(k),
       allDrains: k === 'c-drains' || hooks.allStreams(),
     });
     if (kind === 'city') markLake(map, k === 'c-xlake' ? ex.lake : k === 'c-xcatch' ? ex.catch : null, k === 'c-xcatch');
     showRelief(map, ['elev', 'drains', 'c-elev', 'c-drains'].includes(k), kind === 'lake');
+    showTrees(map, k === 'trees');
     const b = BUILT_ON.includes(k), full = BUILT_FULL.includes(k);
     shownStep = -2;
     paintStep(full ? BUILT_STEPS.length - 1 : -1);
@@ -258,6 +277,12 @@ export function createStory({ map, S, ctx, hooks }) {
     look(steps[i].key); view(steps[i].key);
   }
   const mapMode = () => document.body.classList.contains('mapmode');
+  // where a held card stops: near the top on a computer (a tall card shows its foot once it moves on); on a phone
+  // low on the screen, so the map shows above it
+  function stick() {
+    document.querySelectorAll('#steps .hold > .step').forEach((el) => {
+      el.style.top = `${Math.round(phone() ? innerHeight * 0.52 : 84)}px`; });
+  }
   function onScroll() {
     if (!steps.length || mapMode()) return;
     const line = innerHeight * (phone() ? 0.8 : 0.4), els = document.querySelectorAll('#steps .step');
@@ -265,8 +290,9 @@ export function createStory({ map, S, ctx, hooks }) {
     els.forEach((el, k) => { if (el.getBoundingClientRect().top < line) i = k; });
     go(i);
     if (BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this card
-      const r = els[i].getBoundingClientRect();
-      const pr = Math.min(1, Math.max(0, (line - r.top) / (r.height * 0.75)));
+      const r = els[i].getBoundingClientRect(), hr = els[i].parentElement.getBoundingClientRect();
+      const run = Math.max(1, hr.height - r.height);                 // the scroll the card is held for
+      const pr = Math.min(1, Math.max(0, (parseFloat(els[i].style.top) - hr.top) / (run * 0.85)));
       paintStep(Math.round(pr * (BUILT_STEPS.length - 1)));
     }
     $('more').hidden = i >= steps.length - 1 || innerHeight + scrollY > document.documentElement.scrollHeight - innerHeight * 0.5;
@@ -298,11 +324,16 @@ export function createStory({ map, S, ctx, hooks }) {
     $('search-home').append($('search-box'));                 // the search box outlives the cards
     kind = k; steps = list; cur = -1; shownStep = -2;
     document.body.classList.toggle('story', kind === 'lake');
-    $('steps').innerHTML = steps.map((s, i) => `<section class="step${s.noPrint ? ' no-print' : ''}" data-i="${i}" data-k="${s.key}">${s.html}</section>`).join('');
+    // a built-up card sits in a taller box and stays put while the page scrolls through that box: the map steps
+    // through the years, and the next card comes up only after the last year
+    $('steps').innerHTML = steps.map((s, i) => { const card = `<section class="step${s.noPrint ? ' no-print' : ''}" data-i="${i}" data-k="${s.key}">${s.html}</section>`;
+      return BUILT_ON.includes(s.key) ? `<div class="hold">${card}</div>` : card; }).join('');
+    stick();
     document.body.classList.remove('mapmode');
     document.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === 'story')));
     gestures();
     $('dots').innerHTML = steps.map(() => '<i></i>').join('');
+    (kind === 'lake' ? $('sb-menu') : document.querySelector('#topbar .topact')).append(document.querySelector('.obs-appmenu'));
     $('bar-name').innerHTML = kind === 'lake' ? `<small>${esc(eyebrow)}</small>${esc(title)}` : '';
     $('pr-title').textContent = title || '';
     $('search-slot')?.append($('search-box'));
@@ -344,26 +375,78 @@ export function createStory({ map, S, ctx, hooks }) {
     rain(series, roof.total_roof_m2 || 0, roof.n_buildings || 0, 'lake');
   }
 
-  // ---------------- PDF: a picture of the map, then the browser's own Save as PDF ----------------
-  function pdf() {
-    if (kind !== 'lake') return;
-    $('pr-sub').textContent = `Lake Atlas · Hyderabad Urban Observatory · hyderabad.urbanobservatory.in/lakes/ · made on ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-    look('end');
-    const bb = catchBox();
-    map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: 40, maxZoom: 15, duration: 0 });
-    const restore = () => { cur = -1; onScroll(); };
-    let done = false;
-    const snap = () => { if (done) return; done = true;
-      map.once('render', () => { try { $('pr-map').src = map.getCanvas().toDataURL('image/png'); } catch { $('pr-map').removeAttribute('src'); }
-        setTimeout(() => { window.print(); restore(); }, 250); });
-      map.triggerRepaint(); };
-    map.once('idle', snap);
-    setTimeout(snap, 6000);                     // slow pieces: print what is there
+  // ---------------- PDF: one designed A4 page, made here on the device (js/pdf.js) ----------------
+  // what the page says: the same figures as the cards, in the PDF's wording ("lake extent", no full tank level)
+  function pdfData() {
+    const id = n.id, f = F?.f, isFtl = id.startsWith('ftl_'), src = isFtl ? 'ftl' : id.startsWith('oc_') ? 'oc' : 'atlas';
+    const lakeHa = n.area / 1e4, catchHa = n.catchment / 1e4, roof = ctx.roof.lake_catchment?.[id] || {};
+    const txt = (sel) => document.querySelector(sel)?.textContent.trim() || '';
+    const li = (sel, starts) => { const el = [...document.querySelectorAll(`${sel} li`)].find((x) => x.textContent.trim().startsWith(starts)); return el?.querySelector('b')?.textContent.trim() || ''; };
+    const nums = [];
+    if (lakeHa) { const [v, u] = areaW(lakeHa); nums.push([v, u, `Lake area${f?.a ? ` (${f.a.toFixed(1)} acres)` : ''}`]); }
+    if (catchHa) { const [v, u] = areaW(catchHa); nums.push([v, u, 'Land that feeds the lake']); }
+    if (F?.ca) nums.push([pct(sum(F.b), F.ca).replace('%', ''), '%', 'of that land is built-up, by July 2026']);
+    const mm = parseFloat(txt('#s-rain [data-o=total]')), when = txt('#s-rain [data-o=cap]').split(', ').slice(1).join(', ').replace(/\s*\(.*$/, '');
+    if (!isNaN(mm)) nums.push([mm.toFixed(1), 'mm', `Rain on that land, ${when}`]);
+    const drop = F?.e && F.e[0] != null && F.e[1] != null ? Math.round(F.e[1] - F.e[0]) : 0;
+    const left = [
+      f ? { h: 'HMDA sheet', rows: [['HMDA lake ID', f.id], ['Surveyed on', dmy(f.sd)], ['Bund length printed on the sheet', f.bs ? `${n0(f.bs)} m` : ''],
+        ['Preliminary notification', dmy(f.pn) || 'None listed'], ['Final notification', dmy(f.fn) || 'None listed']],
+        note: 'Sheet and notification dates from lakes.hmda.gov.in, read on 27 December 2026. For any official use, see the HMDA sheet.' }
+        : { h: 'Lake outline', note: src === 'oc' ? 'There is no HMDA sheet for this lake in our set. The outline is from the Government of Telangana water bodies list published on OpenCity.'
+          : 'There is no HMDA sheet for this lake in our set. The outline is the one the earlier Lake Atlas used.' },
+      { h: 'Where the water comes from and goes',
+        rows: [['Lakes further up that drain into it', n.up.length ? n0(n.up.length) : ''], ['Fall from the high ground to the lake', drop >= 1 ? `${drop} m` : '']],
+        flow: n.chain.length ? [[lakeName(id), '', 'here'], ...n.chain.slice(0, 6).map((c) => (c.river ? [c.river, dist(c.metres), 'river'] : [lakeName(c.id), dist(c.metres), 'lake']))] : null,
+        note: n.chain.length ? 'Distances are along the path the water takes, from this lake.' : 'The data does not show where its water goes next.' }];
+    const right = [];
+    if (F?.ca) { const cum = F.b.map((_, i) => sum(F.b.slice(0, i + 1))), sq = cum[cum.length - 1] >= 100;
+      right.push({ h: `Built-up on the land that feeds it · ${sq ? 'sq km' : 'hectares'}`, bars: [BUILT_STEPS.map(String), cum.map((v) => (sq ? v / 100 : v))],
+        rows: [['Buildings (Overture Maps)', roof.n_buildings ? n0(roof.n_buildings) : ''], ['Roads (OpenStreetMap)', !F.o ? `${n0(F.rk)} km` : ''],
+          ['Built-up inside the lake area', F.la ? `${area(sum(F.l))} (${pct(sum(F.l), F.la)})` : ''],
+          ['Under trees 1 m or taller', !F.o && F.t != null ? `${F.t.toFixed(0)}% of that land` : '']] }); }
+    const rainRows = [['Rainy days (2.5 mm or more)', li('#s-rain [data-o=rows]', 'Rainy days')], ['Wettest day', li('#s-rain [data-o=rows]', 'Wettest day')],
+      ['Could be collected from the roofs', li('#s-harvest .rows', 'Water')]];
+    if (rainRows.some((r) => r[1])) right.push({ h: 'Rain and rooftop harvest', rows: rainRows });
+    return { title: lakeName(id), where: f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '',
+      made: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
+      key: [['lake', isFtl ? 'Lake extent (HMDA)' : 'Lake outline'], ['catch', 'Land that feeds the lake'], ['path', 'Path of the water']],
+      nums, left, right,
+      sources: `${isFtl ? 'Lake extent: HMDA.' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana. Base map: OpenFreeMap, © OpenMapTiles, © OpenStreetMap contributors.`,
+      disclaimer: DISCLAIMER, url: `https://hyderabad.urbanobservatory.in/lakes/?lake=${encodeURIComponent(id)}`, sheetUrl: f?.pdf || '' };
+  }
+  let making = false;
+  async function pdf(btn) {
+    if (kind !== 'lake' || making) return;
+    making = true;
+    const label = btn?.textContent; if (btn) { btn.textContent = 'Making the PDF…'; btn.disabled = true; }
+    try {
+      const { drawPage, pagePdf } = await import('./pdf.js');
+      const d = pdfData();
+      // the map: the lake and the land that feeds it, framed so that it fits the picture on the page (180 mm wide, 46 to 84 mm high)
+      look('end');
+      const el = map.getContainer(), cw = el.clientWidth, ch = el.clientHeight, fr = 180 / 62;        // framed for the shortest picture the page may use
+      const px = Math.max(0, (cw - ch * fr) / 2) + 30, py = Math.max(0, (ch - cw / fr) / 2) + 30;
+      const bb = catchBox();
+      map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: { top: py, bottom: py, left: px, right: px }, maxZoom: 15, duration: 0, pitch: 0, bearing: 0 });
+      d.map = await new Promise((res) => { let done = false;
+        const snap = () => { if (done) return; done = true;
+          const grab = () => { try { const c = document.createElement('canvas'), m = map.getCanvas(); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); res(c); } catch { res(null); } };
+          map.once('render', grab); map.triggerRepaint(); setTimeout(() => { if (!d.map) res(null); }, 4000); };
+        map.once('idle', snap); setTimeout(snap, 7000); });          // slow pieces: take what is there
+      const { canvas, links } = await drawPage(d, BUILT_REDS);
+      const blob = await pagePdf(canvas, links, `${d.title} · Lake Atlas`);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+      a.download = `${d.title.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'lake'}-lake-atlas.pdf`;
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (e) { console.error(e); if (btn) btn.insertAdjacentHTML('afterend', '<span class="note" role="status"> The PDF could not be made. Please try again.</span>'); }
+    if (btn) { btn.textContent = label; btn.disabled = false; }
+    making = false; cur = -1; onScroll();
   }
 
   // ---------------- wiring ----------------
   addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
+  addEventListener('resize', () => { stick(); onScroll(); });
   // Story mode: the wheel over the map moves the page, whatever the browser would have done with it
   map.getContainer().addEventListener('wheel', (e) => {
     if (mapMode() || e.ctrlKey) return;
@@ -381,7 +464,7 @@ export function createStory({ map, S, ctx, hooks }) {
     const t = e.target.closest('[data-act], [data-lake]'); if (!t) return;
     if (t.dataset.lake) return hooks.openLake(t.dataset.lake);
     const a = t.dataset.act;
-    if (a === 'pdf') pdf(); else if (a === 'back') hooks.back(); else if (a === 'locate') hooks.locate();
+    if (a === 'pdf') pdf(t); else if (a === 'back') hooks.back(); else if (a === 'locate') hooks.locate();
     else if (a === 'again') {                    // another example, in the same card
       const k = steps[cur].key, lk = k === 'c-xlake';
       const pool = (lk ? EX_LAKES : EX_CATCH).filter((id) => id !== (lk ? ex.lake : ex.catch));

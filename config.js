@@ -44,4 +44,8 @@ export const BUILT = { url: `${DATA_URL}/builtup_first_year_encoded.pmtiles`, mi
                        // five-year steps (the last one runs to July 2026), each with its red: light = older
                        steps: [1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2026],
                        reds: ["#FDD9C9", "#FCBBA1", "#FC9272", "#FB6A4A", "#EF3B2C", "#CB181D", "#A50F15", "#7F0A10", "#4D0008"] };
+// TREES: green where a ~10 m square is 20% or more under trees 1 m or taller, more solid with more trees
+// (observatory-work/lakes/pipeline/trees_web.py). It stops at the edge of the canopy files, about the HMDA area.
+export const TREES = { url: `${DATA_URL}/trees.pmtiles`, minzoom: 8, maxzoom: 13,
+                       attribution: "Trees: Meta and WRI canopy height, CC BY 4.0" };
 export const WEATHER_RAIN_URL = "https://hyderabad.urbanobservatory.in/live/weather#s-rain";

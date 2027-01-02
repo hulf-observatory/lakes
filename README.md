@@ -36,10 +36,25 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   or more built-up, "Another lake" picks again) · built-up inside all lake areas · built-up in a catchment (a random
   example, 60% or more built-up, seen at a tilt) · built-up in all catchments, by year.
 - **A lake** (`?lake=<id>`) opens as its own dark-framed view: the lake, its FTL sheet (with a link to HMDA's own
-  PDF), catchment, elevation, drains, built-up (two figures: lake area and catchment), lake area, rain and harvest,
-  downstream, outlet, download. No satellite picture. **Start again** (or the browser's Back) closes it.
-- **Print** ("Download this story as a PDF", the browser's print): says "lake extent", leaves out the FTL sheet
-  card and the words FTL and bund, and ends with a disclaimer.
+  PDF), catchment, elevation, drains, built-up in the catchment, trees (their own card, the map shows only the
+  trees layer `trees.pmtiles`), lake area, rain and harvest, downstream, outlet, download. Built-up cards lead with
+  the percentage, the area beside it. No satellite picture.
+- **Story bar** (a lake's story): the Observatory mark (home; on a phone Home is in the menu), **← All lakes** (or
+  the browser's Back) closes the story, the lake's name, and the site menu, which `js/story.js` moves in from the
+  top bar.
+- **Held cards:** a built-up card sits in a taller box (`.hold`) and is `position: sticky`: it stays put while the
+  page scrolls through the box and the map steps from 1985 to 2026; the next card comes up only after 2026. On a
+  phone it stops at 52% of the screen height so the map shows above it.
+- **Full tank level** is shown as the sheet prints it. It leads the FTL card only when within 30 m of the ground
+  height there; otherwise it is a row with a note (319 of 2,769 sheets: many use their own mark, e.g. 100.00 m). A
+  level above 1,000 m is left out (Medchal Cheruvu, ftl_2308, reads 8072.30: the reading needs a look).
+- **PDF** ("Download this story as a PDF", `js/pdf.js`, since 2 Jan 2027): one designed A4 page made on the
+  device. The page is drawn on a canvas (name, map picture, four figures, HMDA sheet rows, water path, built-up
+  bars, rain and harvest, sources, disclaimer) and wrapped as a one-page PDF with two links (this lake, HMDA's
+  sheet). No library, nothing sent anywhere, no form. It says "lake extent" and leaves out the full tank level and
+  the words FTL and bund. The browser's own print (Ctrl+P) still uses the print styles.
+- **Get the data** (end card): opens `/data/request/` with five layers chosen (`DATA_FORM` in `js/story.js`; the
+  form takes five at most). The lake outlines traced from HMDA's sheets are not offered.
 - The page opens as soon as the lakes are drawn; ground colours and built-up load behind. Program files are
   fetched together (`modulepreload` in `index.html`).
 - Card titles and buttons use the standard terms of `observatory-work/DESIGN-SYSTEM.md` section 9a.

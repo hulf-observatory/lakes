@@ -1,6 +1,6 @@
 // The map: OpenFreeMap Positron as the base, our layers from lakes.pmtiles slotted under its labels, hillshade,
 // the outside-HMDA mask, and the highlight layers a lake click drives (all filters on the same tiles, no fetching).
-import { DATA_URL, BASEMAP_STYLE, LABEL_FONT, BASES, TERRAIN, EXAGGERATION, MIN_ZOOM, MAX_ZOOM, MAX_BOUNDS, GROUND, BUILT } from '../config.js';
+import { DATA_URL, BASEMAP_STYLE, LABEL_FONT, BASES, TERRAIN, EXAGGERATION, MIN_ZOOM, MAX_ZOOM, MAX_BOUNDS, GROUND, BUILT, TREES } from '../config.js';
 
 const ml = window.maplibregl;
 const protocol = new window.pmtiles.Protocol();
@@ -325,6 +325,10 @@ export function addStoryLayers(map) {
     url: `pmtiles://${GROUND.url}`, attribution: GROUND.attribution });
   map.addLayer({ id: 'relief', type: 'color-relief', source: 'ground',
     paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 600 }, 'color-relief-color': reliefRamp([400, 650]) } }, 'mask');
+  map.addSource('trees', { type: 'raster', url: `pmtiles://${TREES.url}`, tileSize: 512, minzoom: TREES.minzoom, maxzoom: TREES.maxzoom,
+    attribution: TREES.attribution });
+  map.addLayer({ id: 'trees', type: 'raster', source: 'trees', layout: { visibility: 'none' },
+    paint: { 'raster-opacity': 0.85, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'mask');
   map.addSource('built', { type: 'raster-dem', encoding: 'terrarium', tiles: ['builtyear://{z}/{x}/{y}'], tileSize: 512,
     minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom, bounds: BUILT.bounds, attribution: BUILT.attribution });
   BUILT_LAYERS.forEach(([id, lo, hi], k) => map.addLayer({ id, type: 'color-relief', source: 'built', ...(k ? { minzoom: 12 } : { maxzoom: 12 }),
@@ -346,6 +350,8 @@ export function showRelief(map, on, beyond = false) {
   map.setPaintProperty('relief', 'color-relief-opacity', on ? 0.85 : 0);
   reliefOn = on; outside = beyond; solidMask(map);
 }
+// trees, under the built-up squares. Hidden (not just clear) when off, so its pieces are fetched only when asked for.
+export function showTrees(map, on) { if (storyReady) map.setLayoutProperty('trees', 'visibility', on ? 'visible' : 'none'); }
 // built-up land up to and including step `upto` (-1: none)
 export function showBuilt(map, upto, opacity = 0.92) {
   if (!storyReady) return;

@@ -123,7 +123,7 @@ await shot('2b-example-lake');
 // 3. a lake with an FTL sheet, lakes upstream and a chain to the river
 await open('?lake=ftl_2876');
 expect('lake title', /Pedda cheruvu/.test(await text('bar-name')), await text('bar-name'));
-expect('lake cards', (await cards()) === 'lake,sheet,land,elev,drains,onland,inside,rain,goes,river,end', await cards());
+expect('lake cards', (await cards()) === 'lake,sheet,land,elev,drains,onland,trees,inside,rain,goes,river,end', await cards());
 expect('lake sheet', /561\.85/.test(await card('sheet')) && /Open the HMDA sheet/.test(await card('sheet')), (await card('sheet')).slice(0, 200));
 expect('lake upstream', /14\s*lakes further up drain into it/.test(await card('drains')), (await card('drains')).slice(0, 120));
 expect('lake built-up', /31%\s*of the catchment is built-up/.test(await card('onland')), (await card('onland')).slice(0, 120));
@@ -136,6 +136,22 @@ await toCard('onland', 300);
 for (let i = 0; i < 24 && !(await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0")); i++) await sleep(500);
 expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');
 await shot('3-lake');
+// the built-up card is held while the page scrolls through its box: the year moves on, the card does not
+{ const at = (f) => evaluate(`(() => { const h = document.querySelector('#steps .step[data-k="onland"]').parentElement, c = h.firstElementChild; scrollTo(0, h.getBoundingClientRect().top + scrollY - parseFloat(c.style.top) + (h.offsetHeight - c.offsetHeight) * ${f}); })()`);
+  const where = () => evaluate(`Math.round(document.querySelector('#steps .step[data-k="onland"]').getBoundingClientRect().top) + '|' + document.getElementById('yr-n').textContent`);
+  await at(0.1); await sleep(600); const a = await where(); await at(0.9); await sleep(600); const b = await where();
+  expect('built-up card is held', a.split('|')[0] === b.split('|')[0] && a.split('|')[1] !== '2026' && b.split('|')[1] === '2026', `${a} then ${b}`); }
+await toCard('trees');
+expect('trees on their own card', await evaluate("window.__lakesMap.getLayoutProperty('trees', 'visibility') === 'visible' && window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') === 0") && /12%\s*of the catchment is under trees/.test(await card('trees')), (await card('trees')).slice(0, 120));
+await toCard('inside');
+expect('percentage first', /^Lake area\s*[\d.]+%\s*of the lake area shows as built-up/.test(await card('inside')), (await card('inside')).slice(0, 120));
+expect('trees off again', await evaluate("window.__lakesMap.getLayoutProperty('trees', 'visibility') === 'none'"), 'trees still showing');
+expect('story bar', await evaluate("!!document.querySelector('#storybar #sb-menu #btn-sitemenu') && /All lakes/.test(document.getElementById('back').textContent) && /urbanobservatory\.in\/$/.test(document.getElementById('sb-home').href)"), 'back, home or menu missing');
+expect('get the data', await evaluate("/data\/request\/\?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain$/.test(document.querySelector('#steps .getdata a').href)"), 'link');
+// the PDF: made on the device, a real file (the download itself is caught here)
+await evaluate("(() => { const oc = URL.createObjectURL; URL.createObjectURL = (b) => { window.__pdf = b; return oc.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__pdfName = this.download; }; document.querySelector('[data-act=pdf]').click(); })()");
+for (let i = 0; i < 40 && !(await evaluate('!!window.__pdf')); i++) await sleep(500);
+expect('pdf', await evaluate("(async () => window.__pdf && window.__pdf.size > 100000 && window.__pdfName === 'Pedda-cheruvu-lake-atlas.pdf' && new TextDecoder().decode(await window.__pdf.slice(0, 8).arrayBuffer()) === '%PDF-1.4')()"), await evaluate("String(window.__pdf && window.__pdf.size) + ' ' + window.__pdfName"));
 expect('map tools in a lake story', await evaluate("getComputedStyle(document.getElementById('tools')).display !== 'none'"), 'tools hidden');
 await evaluate("document.getElementById('btn-layers').click()");
 await sleep(300);
@@ -143,14 +159,14 @@ expect('layers card', await evaluate("!document.getElementById('layers').hidden"
 await shot('4-layers');
 await evaluate("document.getElementById('back').click()");
 await sleep(2000);
-expect('Start again', await evaluate("!document.body.classList.contains('story') && location.search === ''"), await evaluate('location.search'));
+expect('All lakes', await evaluate("!document.body.classList.contains('story') && location.search === ''"), await evaluate('location.search'));
 await evaluate('history.back()');
 await sleep(2500);
 expect('browser Back reopens the lake', await evaluate("document.body.classList.contains('story') && location.search === '?lake=ftl_2876'"), await evaluate('location.search'));
 
 // 4. a lake without an FTL sheet
 await open('?lake=oc_54563_2598');
-expect('no-sheet lake cards', (await cards()) === 'lake,land,elev,drains,onland,inside,rain,goes,river,end', await cards());
+expect('no-sheet lake cards', (await cards()) === 'lake,land,elev,drains,onland,trees,inside,rain,goes,river,end', await cards());
 expect('no-sheet wording', /not an FTL boundary/.test(await card('lake')), (await card('lake')).slice(0, 200));
 
 // 5. a spot: the map click path (grid lookup → lake)
@@ -171,7 +187,7 @@ expect('phone main page no sideways scroll', await evaluate('document.documentEl
 await shot('6-phone-main');
 await open('?lake=ftl_2876');
 expect('phone lake', /Pedda cheruvu/.test(await text('bar-name')), await text('bar-name'));
-for (const k of ['sheet', 'onland', 'rain', 'end']) { await toCard(k); expect(`phone ${k} no sideways scroll`, await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'scrolls sideways'); }
+for (const k of ['sheet', 'onland', 'trees', 'rain', 'end']) { await toCard(k); expect(`phone ${k} no sideways scroll`, await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'scrolls sideways'); }
 await shot('7-phone-lake');
 
 if (problems.length) { console.log('\nPROBLEMS'); for (const p of [...new Set(problems)]) console.log(' -', p); process.exit(1); }
