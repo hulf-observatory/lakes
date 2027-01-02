@@ -303,7 +303,7 @@ export function addStoryLayers(map) {
   map.addSource('ground', { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, minzoom: GROUND.minzoom, maxzoom: GROUND.maxzoom,
     url: `pmtiles://${GROUND.url}`, attribution: GROUND.attribution });
   map.addLayer({ id: 'relief', type: 'color-relief', source: 'ground',
-    paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 600 }, 'color-relief-color': reliefRamp(400, 650) } }, 'mask');
+    paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 600 }, 'color-relief-color': reliefRamp([400, 650]) } }, 'mask');
   BUILT.steps.forEach((_, i) => {
     map.addSource(`built-${i}`, { type: 'raster', tiles: [`builtstep://${i}/{z}/{x}/{y}`], tileSize: 512, minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom,
       bounds: BUILT.bounds, attribution: i ? undefined : BUILT.attribution });
@@ -312,14 +312,21 @@ export function addStoryLayers(map) {
   });
 }
 // green (low) to brown (high) between two heights; heights far outside them (the empty edge of the file) get no colour
-function reliefRamp(lo, hi) {
-  hi = Math.max(hi, lo + 2);
-  const at = (f) => lo + (hi - lo) * f;
-  return ['interpolate', ['linear'], ['elevation'], lo - 151, 'rgba(74,148,71,0)', lo - 150, '#4A9447', lo, '#4A9447', at(0.25), '#BFDDB2',
-    at(0.5), '#FCEBD9', at(0.75), '#EE9550', hi, '#8F3212', hi + 400, '#8F3212', hi + 401, 'rgba(143,50,18,0)'];
+// `h` is either [low, high] (the colours are spread evenly between them) or five heights, one for each colour
+function reliefRamp(h) {
+  let s = h.length === 5 ? [...h] : [0, 0.25, 0.5, 0.75, 1].map((f) => h[0] + (Math.max(h[1], h[0] + 2) - h[0]) * f);
+  s = s.map((v, i) => (i && v <= s[i - 1] ? (s[i] = s[i - 1] + 0.5) : v));                  // stops must rise
+  const lo = s[0], hi = s[4];
+  return ['interpolate', ['linear'], ['elevation'], lo - 151, 'rgba(74,148,71,0)', lo - 150, '#4A9447', lo, '#4A9447', s[1], '#BFDDB2',
+    s[2], '#FCEBD9', s[3], '#EE9550', hi, '#8F3212', hi + 400, '#8F3212', hi + 401, 'rgba(143,50,18,0)'];
 }
-export function setReliefRange(map, lo, hi) { if (storyReady) map.setPaintProperty('relief', 'color-relief-color', reliefRamp(lo, hi)); }
-export function showRelief(map, on) { if (storyReady) map.setPaintProperty('relief', 'color-relief-opacity', on ? 0.85 : 0); }
+export function setReliefRange(map, h) { if (storyReady) map.setPaintProperty('relief', 'color-relief-color', reliefRamp(h)); }
+// with the ground colours on, the land outside HMDA goes fully white: the colours stop at the boundary
+export function showRelief(map, on) {
+  if (!storyReady) return;
+  map.setPaintProperty('relief', 'color-relief-opacity', on ? 0.85 : 0);
+  map.setPaintProperty('mask', 'fill-opacity', on ? 1 : 0.78);
+}
 // built-up land up to and including step `upto` (-1: none). `live` keeps the pieces loading while a story is open.
 export function showBuilt(map, upto, live = true, opacity = 0.92) {
   if (!storyReady) return;

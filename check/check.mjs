@@ -108,7 +108,7 @@ await evaluate("document.querySelector('[data-act=city]').click()");
 await sleep(3000);
 expect('city story address', await evaluate("location.search === '?story=city'"), await evaluate('location.search'));
 expect('city story cards', (await cards()) === 'c-lakes,c-elev,c-drains,c-built,c-rain,c-harvest,c-end', await cards());
-expect('city story built-up', /of the region is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
+expect('city story built-up', /of HMDA is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
 await toCard('c-built', 300);
 expect('city story year badge', await evaluate("!document.getElementById('yr').hidden && +document.getElementById('yr-n').textContent > 1985"), await text('yr-n'));
 await shot('2-city-story');

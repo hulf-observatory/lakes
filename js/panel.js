@@ -83,7 +83,7 @@ export function rainSection(host, series, onRange, scope) {
     const s = series.filter((r) => r.date >= a && r.date <= b);
     const st = stats(s);
     host.querySelector('[data-o=total]').innerHTML = `${d1(st.total)}<small>mm</small>`;
-    host.querySelector('[data-o=cap]').textContent = `Rain ${scope === 'lake' ? 'on the land that feeds the lake' : 'across the Hyderabad region (HMDA), station average'}, ${short(a)} to ${fmt(b)} (${st.days} days)`;
+    host.querySelector('[data-o=cap]').textContent = `Rain ${scope === 'lake' ? 'on the land that feeds the lake' : 'across HMDA, station average'}, ${short(a)} to ${fmt(b)} (${st.days} days)`;
     host.querySelector('[data-o=cal]').innerHTML = calendar(s);
     wireTips(host);
     host.querySelector('[data-o=rows]').innerHTML =
@@ -119,7 +119,7 @@ export function harvestSection(host, roofM2, buildings, scope) {
     const L = litres(roofM2 * mm * RUNOFF);
     host.innerHTML = `<p class="eyebrow">Rooftop harvest</p>
       <div class="big">${L ? `${L[0]}<small>${L[1]}</small>` : '—'}</div>
-      <p class="cap">${L ? `Could be collected from the roofs ${scope === 'lake' ? 'on the land that feeds the lake' : 'across the Hyderabad region (HMDA)'} from ${d1(mm)} mm of rain, ${short(a)} to ${fmt(b)}` : 'No rain in these dates'}</p>
+      <p class="cap">${L ? `Could be collected from the roofs ${scope === 'lake' ? 'on the land that feeds the lake' : 'across HMDA'} from ${d1(mm)} mm of rain, ${short(a)} to ${fmt(b)}` : 'No rain in these dates'}</p>
       <ul class="rows">${row('Rooftop area', area(roofM2))}${row('Buildings', n0(buildings))}${row('Share collected', RUNOFF)}</ul>
       <p class="note">Rooftop area × rain × ${RUNOFF}. Buildings from Overture Maps.</p>`;
   };
