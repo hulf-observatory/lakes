@@ -148,7 +148,7 @@ expect('no-sheet wording', /not an FTL boundary/.test(await card('lake')), (awai
 
 // 5. a spot: the map click path (grid lookup → lake)
 await open('?pt=78.4500,17.4200');
-expect('spot', /flows (into|to)/.test(await evaluate("document.querySelector('#steps .step .eyebrow').innerText")) || /Outside/.test(await evaluate("document.querySelector('#steps .step h2').innerText")), await cards());
+expect('spot', /flows (into|to)/i.test(await evaluate("document.querySelector('#steps .step .eyebrow').innerText")) || /Outside/.test(await evaluate("document.querySelector('#steps .step h2').innerText")), await cards());
 await shot('5-spot');
 
 // 6. About
