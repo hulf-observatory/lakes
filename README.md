@@ -26,9 +26,11 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
 
 - **Cards** move up one after another as the page scrolls (`js/story.js`); the card that has crossed a line on the
   screen is the current one and the map shows only that card's layers.
-- **Story | Map** switch at the bottom picks what scrolling does. Story: scrolling anywhere moves the cards and the
-  map ignores mouse and touch (`pointer-events: none`). Map (`body.mapmode`): the cards step aside, the page does not
-  scroll, and the map zooms, drags and opens a lake on a tap. No Cmd/Ctrl key anywhere.
+- **Story | Map** switch at the bottom picks what scrolling does. Story: scrolling anywhere moves the cards (the
+  map's scroll-zoom is off and a wheel listener scrolls the page); the map can still be dragged, zoomed with + and −
+  and tapped to open a lake; on a touch screen one finger scrolls the cards. Map (`body.mapmode`): the cards step
+  aside, the page does not scroll, and scrolling zooms the map. A one-line guide shows for a few seconds on each
+  switch. Back to Story puts the map on the current card. No Cmd/Ctrl key anywhere.
 - **Main page** (`/lakes/`), in order: search and lakes (lakes only on the map) · rain · rooftop harvest · how it
   works (elevation, drains) · built-up inside a lake (an example picked at random from lakes whose lake area is half
   or more built-up, "Another lake" picks again) · built-up inside all lake areas · built-up in a catchment (a random

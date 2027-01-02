@@ -103,10 +103,10 @@ expect('main page rain', /\d+(\.\d)? ?mm/.test(await card('c-rain')), (await car
 expect('search box in its card', await evaluate("!!document.querySelector('#search-slot #ps-input')"), 'not there');
 expect('main page not in the dark frame', await evaluate("!document.body.classList.contains('story')"), 'story class set');
 expect('main page built-up', /of the land that feeds the lakes is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
-expect('Story mode: the map ignores the mouse', await evaluate("getComputedStyle(document.getElementById('map')).pointerEvents === 'none'"), 'map takes the mouse');
+expect('Story mode: scroll is for the cards, map still drags', await evaluate("!window.__lakesMap.scrollZoom.isEnabled() && window.__lakesMap.dragPan.isEnabled() && /Scroll for the story/.test(document.getElementById('guide').textContent)"), 'gestures');
 await evaluate("document.querySelector('#mode [data-mode=map]').click()");
 await sleep(500);
-expect('Map mode: map free, cards aside', await evaluate("getComputedStyle(document.getElementById('map')).pointerEvents !== 'none' && getComputedStyle(document.getElementById('steps')).display === 'none'"), 'map not freed');
+expect('Map mode: scroll zooms, cards aside', await evaluate("window.__lakesMap.scrollZoom.isEnabled() && getComputedStyle(document.getElementById('steps')).display === 'none'"), 'map not freed');
 await evaluate("document.querySelector('#mode [data-mode=story]').click()");
 await sleep(500);
 expect('back to Story', await evaluate("getComputedStyle(document.getElementById('steps')).display !== 'none'"), 'cards not back');

@@ -61,16 +61,18 @@ a:hover { text-decoration-color: var(--ink); }
 #map { position: absolute; inset: 0; }
 #map-wrap.hover .maplibregl-canvas { cursor: pointer; }
 #story { position: relative; width: var(--col); margin-top: var(--top); padding: 12px 0 45vh 16px; z-index: 5; pointer-events: none; }
-/* Story mode: the map ignores the mouse and fingers, so scrolling anywhere moves the cards. Map mode (body.mapmode):
-   the cards step aside, the page does not scroll, and the map is free. */
-body:not(.mapmode) #map { pointer-events: none; }
-body:not(.mapmode) .maplibregl-ctrl-top-right { display: none; }
+/* Story mode: scrolling anywhere moves the cards (js/story.js turns the map's scroll-zoom off); the map can still be
+   dragged, zoomed with its buttons and tapped. Map mode (body.mapmode): the cards step aside, the page does not
+   scroll, and scrolling zooms the map. */
 body.mapmode { overflow: hidden; }
 body.mapmode #steps, body.mapmode #more { display: none; }
 #mode { position: fixed; bottom: 18px; left: calc(var(--col) + (100% - var(--col)) / 2); transform: translateX(-50%); z-index: 8; display: flex;
   background: var(--surface); border-radius: 22px; box-shadow: var(--shadow-float); padding: 3px; }
 #mode button { height: 38px; padding: 0 18px; border: 0; border-radius: 19px; background: none; font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); cursor: pointer; }
 #mode button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+#guide { position: fixed; bottom: 70px; left: calc(var(--col) + (100% - var(--col)) / 2); transform: translateX(-50%); z-index: 8; margin: 0; max-width: calc(100% - var(--col) - 40px);
+  padding: 5px 12px; border-radius: 14px; background: rgba(17,24,39,.78); color: #fff; font-size: 12.5px; line-height: 1.35; text-align: center; pointer-events: none; opacity: 0; transition: opacity .4s; }
+#guide.show { opacity: 1; }
 #story > * { pointer-events: auto; }
 .btn { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--border-2); border-radius: var(--r-ctl); background: var(--surface);
   cursor: pointer; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--ink); }
@@ -301,6 +303,7 @@ body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
   body.story #story { padding-top: 0; padding-left: 10px; }
   body.story .step:first-of-type { margin-top: 56vh; }
   #mode { left: 50%; bottom: 12px; }
+  #guide { left: 50%; bottom: 62px; max-width: calc(100% - 24px); width: max-content; font-size: 12px; }
   #more { display: none; }
   .step h2 { font-size: 19px; }
   .big { font-size: 28px; }
@@ -324,7 +327,7 @@ body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
 /* ---------- a story saved as a PDF (the browser's own print) ---------- */
 @media print {
   body, body.story { background: #fff; }
-  #topbar, #storybar, #map-wrap, #more, #yr, #busy, #veil, #loader, #mode, .no-print, .acts, .seg, .dates, .cal-tip, #about { display: none !important; }
+  #topbar, #storybar, #map-wrap, #more, #yr, #busy, #veil, #loader, #mode, #guide, .no-print, .acts, .seg, .dates, .cal-tip, #about { display: none !important; }
   #story, body.story #story { width: auto; margin: 0; padding: 0; }
   .print-only { display: block; }
   span.print-only, .tiles span span.print-only { display: inline; }
