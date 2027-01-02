@@ -89,7 +89,8 @@ async function shot(name) {
 }
 const text = (id) => evaluate(`document.getElementById('${id}').innerText`);
 const cards = () => evaluate("[...document.querySelectorAll('#steps .step')].map((s) => s.dataset.k).join()");
-const card = (k) => evaluate(`document.querySelector('#steps .step[data-k="${k}"]')?.innerText || ''`);
+// textContent, not innerText: only one card shows at a time and innerText of a hidden card is empty
+const card = (k) => evaluate(`(document.querySelector('#steps .step[data-k="${k}"]')?.textContent || '').replace(/\\s+/g, ' ')`);
 // scroll to a card's stretch of the page; `part` (0 to 1) is how far into it
 const toCard = async (k, part = 0) => { await evaluate(`(() => { const s = document.querySelector('#steps .step[data-k="${k}"]'); scrollTo(0, +s.dataset.y + 2 + ${part} * s.dataset.len); })()`); await sleep(2500); };
 function expect(step, cond, detail) { if (!cond) problems.push(`${step}: ${detail}`); else console.log('ok  ', step); }
@@ -127,6 +128,8 @@ expect('lake highlight', await evaluate("JSON.stringify(window.__lakesMap.getFil
 await toCard('elev');
 expect('ground colours on', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
 await toCard('onland', 0.5);
+// built-up goes on the map once its pieces for this view are in: give it up to 12 seconds
+for (let i = 0; i < 24 && !(await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0")); i++) await sleep(500);
 expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');
 await shot('3-lake');
 expect('map tools in a lake story', await evaluate("getComputedStyle(document.getElementById('tools')).display !== 'none'"), 'tools hidden');
