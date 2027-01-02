@@ -35,17 +35,19 @@ const BUILT_NOTE = 'Built-up is read from satellite images: in 30 m squares up t
 const GROUND_NOTE = 'Ground height from FABDEM (University of Bristol), a 30 m model with buildings and trees taken out.';
 const FLOW_NOTE = 'Worked out from a 15 m ground elevation model (Google GEM-15). It shows where the ground sends water; built drains and pipes are not in it.';
 
-// new built-up land in each five-year step (hectares, one value per step), in the same reds as the map
+// built-up land by the end of each five-year step (from hectares added in each step): every bar stands on all the
+// earlier ones, each step's share in its own red, the same reds as the map
 function chart(add, title) {
-  const W = 360, H = 150, l = 4, t = 20, bt = 22, bw = (W - 2 * l) / add.length, max = Math.max(...add) || 1;
+  const W = 360, H = 150, l = 4, t = 20, bt = 22, bw = (W - 2 * l) / add.length;
+  const cum = add.map((_, i) => add.slice(0, i + 1).reduce((s, v) => s + v, 0)), max = cum[cum.length - 1] || 1;
   const sqkm = max >= 100;
   const hh = (v) => v / max * (H - t - bt);
   const lab = (v) => (sqkm ? (v / 100).toFixed(v >= 10000 ? 0 : 1) : v >= 10 ? v.toFixed(0) : v.toFixed(1));
-  const span = (i) => (!i ? `to ${BUILT_STEPS[0]}` : `${String(BUILT_STEPS[i - 1] + 1).slice(2)}\u2013${String(BUILT_STEPS[i]).slice(2)}`);
-  return `<div class="fig"><h3>${esc(title)}</h3><p class="sub">New built-up land in each five years · ${sqkm ? 'sq km' : 'hectares'} · 1985 to July 2026</p>
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="New built-up land in each five years">
-      ${add.map((v, i) => `<g class="bar" data-i="${i}"><rect x="${l + i * bw + 3}" y="${H - bt - hh(v)}" width="${bw - 6}" height="${Math.max(hh(v), 1)}" fill="${BUILT_REDS[i]}"/>
-        <text class="v" x="${l + (i + .5) * bw}" y="${H - bt - hh(v) - 5}" text-anchor="middle">${lab(v)}</text>
+  const span = (i) => (!i ? `to ${BUILT_STEPS[0]}` : `${BUILT_STEPS[i]}`);
+  return `<div class="fig"><h3>${esc(title)}</h3><p class="sub">Built-up land by the end of each five years · ${sqkm ? 'sq km' : 'hectares'} · 1985 to July 2026</p>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Built-up land by the end of each five years">
+      ${cum.map((c, i) => `<g class="bar" data-i="${i}">${add.slice(0, i + 1).map((v, j) => `<rect x="${l + i * bw + 3}" y="${H - bt - hh(cum[j])}" width="${bw - 6}" height="${hh(v)}" fill="${BUILT_REDS[j]}"/>`).join('')}
+        <text class="v" x="${l + (i + .5) * bw}" y="${H - bt - hh(c) - 5}" text-anchor="middle">${lab(c)}</text>
         <text x="${l + (i + .5) * bw}" y="${H - 7}" text-anchor="middle">${span(i)}</text></g>`).join('')}
       <line x1="${l}" x2="${W - l}" y1="${H - bt}" y2="${H - bt}" stroke="#D1D5DB"/>
     </svg>

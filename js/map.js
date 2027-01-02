@@ -261,7 +261,9 @@ export function setExaggeration(map, v) { if (is3D) map.setTerrain({ source: 'de
 // added when the first story opens, at opacity 0, so their pieces are already there when their card comes up.
 export const BUILT_STEPS = BUILT.steps, BUILT_REDS = BUILT.reds;
 const stepOf = (yr) => BUILT.steps.findIndex((e) => yr <= e);
-let storyReady = false, builtArchive = null, blank = null;
+let storyReady = false, builtArchive = null, blank = null, reliefOn = false, builtOn = false;
+// while a story's picture layers show, the land outside HMDA is plain white: they are empty outside the boundary
+const solidMask = (map) => map.setPaintProperty('mask', 'fill-opacity', reliefOn || builtOn ? 1 : 0.78);
 const decoded = new Map();                        // 'z/x/y' -> Promise<ImageData|null>, newest last
 function builtTile(z, x, y) {
   const k = `${z}/${x}/${y}`;
@@ -308,7 +310,7 @@ export function addStoryLayers(map) {
     map.addSource(`built-${i}`, { type: 'raster', tiles: [`builtstep://${i}/{z}/{x}/{y}`], tileSize: 512, minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom,
       bounds: BUILT.bounds, attribution: i ? undefined : BUILT.attribution });
     map.addLayer({ id: `built-${i}`, type: 'raster', source: `built-${i}`,
-      paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 350 }, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'streams-all');
+      paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 350 }, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'mask');
   });
 }
 // green (low) to brown (high) between two heights; heights far outside them (the empty edge of the file) get no colour
@@ -321,11 +323,10 @@ function reliefRamp(h) {
     s[2], '#FCEBD9', s[3], '#EE9550', hi, '#8F3212', hi + 400, '#8F3212', hi + 401, 'rgba(143,50,18,0)'];
 }
 export function setReliefRange(map, h) { if (storyReady) map.setPaintProperty('relief', 'color-relief-color', reliefRamp(h)); }
-// with the ground colours on, the land outside HMDA goes fully white: the colours stop at the boundary
 export function showRelief(map, on) {
   if (!storyReady) return;
   map.setPaintProperty('relief', 'color-relief-opacity', on ? 0.85 : 0);
-  map.setPaintProperty('mask', 'fill-opacity', on ? 1 : 0.78);
+  reliefOn = on; solidMask(map);
 }
 // built-up land up to and including step `upto` (-1: none). `live` keeps the pieces loading while a story is open.
 export function showBuilt(map, upto, live = true, opacity = 0.92) {
@@ -335,6 +336,7 @@ export function showBuilt(map, upto, live = true, opacity = 0.92) {
     map.setPaintProperty(`built-${i}`, 'raster-opacity', i <= upto ? opacity : 0);
   });
   map.setLayoutProperty('relief', 'visibility', live ? 'visible' : 'none');
+  builtOn = upto >= 0; solidMask(map);
 }
 // how the selected lake and its catchment are filled, and whether its drains show, for one step of a story
 export function lakeLook(map, { lakeFill = 0.9, catchFill = 0.10, drains = true, allDrains = null } = {}) {
