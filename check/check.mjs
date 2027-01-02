@@ -146,8 +146,8 @@ expect('trees on their own card', await evaluate("window.__lakesMap.getLayoutPro
 await toCard('inside');
 expect('percentage first', /^Lake area\s*[\d.]+%\s*of the lake area shows as built-up/.test(await card('inside')), (await card('inside')).slice(0, 120));
 expect('trees off again', await evaluate("window.__lakesMap.getLayoutProperty('trees', 'visibility') === 'none'"), 'trees still showing');
-expect('story bar', await evaluate("!!document.querySelector('#storybar #sb-menu #btn-sitemenu') && /All lakes/.test(document.getElementById('back').textContent) && /urbanobservatory\.in\/$/.test(document.getElementById('sb-home').href)"), 'back, home or menu missing');
-expect('get the data', await evaluate("/data\/request\/\?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain$/.test(document.querySelector('#steps .getdata a').href)"), 'link');
+expect('story bar', await evaluate("!!document.querySelector('#storybar #sb-menu #btn-sitemenu') && /All lakes/.test(document.getElementById('back').textContent) && document.getElementById('sb-home').href.endsWith('urbanobservatory.in/')"), 'back, home or menu missing');
+expect('get the data', await evaluate("document.querySelector('#steps .getdata a').href.endsWith('/data/request/?layer=lakes_tanks,natural_drainage,catchments_small,catchments_fine,elevation_terrain')"), 'link');
 // the PDF: made on the device, a real file (the download itself is caught here)
 await evaluate("(() => { const oc = URL.createObjectURL; URL.createObjectURL = (b) => { window.__pdf = b; return oc.call(URL, b); }; HTMLAnchorElement.prototype.click = function () { window.__pdfName = this.download; }; document.querySelector('[data-act=pdf]').click(); })()");
 for (let i = 0; i < 40 && !(await evaluate('!!window.__pdf')); i++) await sleep(500);
