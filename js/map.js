@@ -1,6 +1,6 @@
 // The map: OpenFreeMap Positron as the base, our layers from lakes.pmtiles slotted under its labels, hillshade,
 // the outside-HMDA mask, and the highlight layers a lake click drives (all filters on the same tiles, no fetching).
-import { DATA_URL, BASEMAP_STYLE, LABEL_FONT, BASES, TERRAIN, EXAGGERATION, MIN_ZOOM, MAX_ZOOM, MAX_BOUNDS } from '../config.js';
+import { DATA_URL, BASEMAP_STYLE, LABEL_FONT, BASES, TERRAIN, EXAGGERATION, MIN_ZOOM, MAX_ZOOM, MAX_BOUNDS, GROUND, BUILT } from '../config.js';
 
 const ml = window.maplibregl;
 const protocol = new window.pmtiles.Protocol();
@@ -10,7 +10,7 @@ const C = { w2: '#B7CDE4', w3: '#7FA6CE', w4: '#3F76B0', w5: '#123F70', ink: '#1
 const NONE = ['==', ['get', 'lake_id'], '__none__'];
 const NONE_L = ['==', ['get', 'lake'], '__none__'];
 
-let vectorIds = [], rasterIds = [], labelAnchor, font = LABEL_FONT, base = 'light';
+let vectorIds = [], rasterIds = [], labelAnchor, font = LABEL_FONT, base = 'light', userBase = 'light';
 let is3D = false;
 // the tapped lake's flow path: light dashes that slide downstream; people who ask for less motion get still arrows
 const STILL = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -59,7 +59,7 @@ function buildStyle(vec) {
     rasters.push({ id, type: 'raster', source: id, layout: { visibility: 'none' } });
   }
   const saved = tryLS('lakes-base');
-  base = saved && BASES[saved] && (!BASES[saved].style || vec) ? saved : vec ? 'light' : 'streets';
+  base = userBase = saved && BASES[saved] && (!BASES[saved].style || vec) ? saved : vec ? 'light' : 'streets';
   for (const l of [...under, ...labels]) l.layout = { ...(l.layout || {}), visibility: base === 'light' ? 'visible' : 'none' };
   for (const l of rasters) l.layout = { visibility: l.id === base ? 'visible' : 'none' };
   sources.dem = { type: 'raster-dem', tiles: TERRAIN.tiles, encoding: TERRAIN.encoding, tileSize: 256, maxzoom: TERRAIN.maxzoom,
@@ -232,12 +232,18 @@ export function setHover(map, id) { map.setFilter('lakes-hover', id ? ['==', ['g
 export function baseChoices() {
   return Object.entries(BASES).filter(([, d]) => !d.style || vectorIds.length).map(([id, d]) => ({ id, label: d.label, on: id === base }));
 }
-export function setBase(map, id) {
-  const vis = (l, on) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
-  for (const l of vectorIds) vis(l, id === 'light');
-  for (const l of rasterIds) vis(l, l === id);
-  base = id; tryLS('lakes-base', id);
+// keep = false is a story changing the base for one of its steps: the person's own choice is not overwritten
+export function setBase(map, id, keep = true) {
+  if (!BASES[id] || (BASES[id].style && !vectorIds.length)) id = vectorIds.length ? 'light' : 'streets';
+  if (id !== base) {
+    const vis = (l, on) => map.getLayer(l) && map.setLayoutProperty(l, 'visibility', on ? 'visible' : 'none');
+    for (const l of vectorIds) vis(l, id === 'light');
+    for (const l of rasterIds) vis(l, l === id);
+    base = id;
+  }
+  if (keep) { userBase = id; tryLS('lakes-base', id); }
 }
+export const chosenBase = () => userBase;
 export function setVisible(map, ids, on) {
   for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
 }
@@ -249,3 +255,84 @@ export function set3D(map, on, exag = EXAGGERATION) {
 }
 export const get3D = () => is3D;
 export function setExaggeration(map, v) { if (is3D) map.setTerrain({ source: 'dem', exaggeration: v }); }
+
+// ---- the story layers: ground height in colour, and built-up land added five years at a time ----
+// Both are read straight from the observatory's files on Source Cooperative (no tile server in between), and are
+// added when the first story opens, at opacity 0, so their pieces are already there when their card comes up.
+export const BUILT_STEPS = BUILT.steps, BUILT_REDS = BUILT.reds;
+const stepOf = (yr) => BUILT.steps.findIndex((e) => yr <= e);
+let storyReady = false, builtArchive = null, blank = null;
+const decoded = new Map();                        // 'z/x/y' -> Promise<ImageData|null>, newest last
+function builtTile(z, x, y) {
+  const k = `${z}/${x}/${y}`;
+  if (decoded.has(k)) { const v = decoded.get(k); decoded.delete(k); decoded.set(k, v); return v; }
+  const pr = builtArchive.getZxy(z, x, y).then(async (t) => {
+    if (!t?.data) return null;
+    const bmp = await createImageBitmap(new Blob([t.data]));
+    const cv = Object.assign(document.createElement('canvas'), { width: bmp.width, height: bmp.height });
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(bmp, 0, 0);
+    return g.getImageData(0, 0, cv.width, cv.height);
+  }).catch(() => null);
+  decoded.set(k, pr);
+  while (decoded.size > 60) decoded.delete(decoded.keys().next().value);
+  return pr;
+}
+const toPng = (cv) => new Promise((res) => cv.toBlob((b) => b.arrayBuffer().then(res), 'image/png'));
+// builtstep://<step>/<z>/<x>/<y>: the squares first built in that five-year step, in its red (red channel = year - 1980)
+async function builtStepTile(params) {
+  const [i, z, x, y] = params.url.replace('builtstep://', '').split('/').map(Number);
+  const img = await builtTile(z, x, y);
+  if (!img) { blank ||= toPng(Object.assign(document.createElement('canvas'), { width: 1, height: 1 })); return { data: await blank }; }
+  const cv = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = cv.getContext('2d');
+  const out = g.createImageData(img.width, img.height), d = out.data, s = img.data;
+  const h = BUILT.reds[i], c = [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16));
+  for (let p = 0; p < s.length; p += 4) {
+    if (!s[p + 3] || s[p] < 5 || stepOf(s[p] + 1980) !== i) continue;
+    d[p] = c[0]; d[p + 1] = c[1]; d[p + 2] = c[2]; d[p + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  return { data: await toPng(cv) };
+}
+
+export function addStoryLayers(map) {
+  if (storyReady) return;
+  storyReady = true;
+  builtArchive = new window.pmtiles.PMTiles(BUILT.url);
+  ml.addProtocol('builtstep', builtStepTile);
+  map.addSource('ground', { type: 'raster-dem', encoding: 'terrarium', tileSize: 512, minzoom: GROUND.minzoom, maxzoom: GROUND.maxzoom,
+    url: `pmtiles://${GROUND.url}`, attribution: GROUND.attribution });
+  map.addLayer({ id: 'relief', type: 'color-relief', source: 'ground',
+    paint: { 'color-relief-opacity': 0, 'color-relief-opacity-transition': { duration: 600 }, 'color-relief-color': reliefRamp(400, 650) } }, 'mask');
+  BUILT.steps.forEach((_, i) => {
+    map.addSource(`built-${i}`, { type: 'raster', tiles: [`builtstep://${i}/{z}/{x}/{y}`], tileSize: 512, minzoom: BUILT.minzoom, maxzoom: BUILT.maxzoom,
+      bounds: BUILT.bounds, attribution: i ? undefined : BUILT.attribution });
+    map.addLayer({ id: `built-${i}`, type: 'raster', source: `built-${i}`,
+      paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 350 }, 'raster-resampling': 'nearest', 'raster-fade-duration': 0 } }, 'streams-all');
+  });
+}
+// green (low) to brown (high) between two heights; heights far outside them (the empty edge of the file) get no colour
+function reliefRamp(lo, hi) {
+  hi = Math.max(hi, lo + 2);
+  const at = (f) => lo + (hi - lo) * f;
+  return ['interpolate', ['linear'], ['elevation'], lo - 151, 'rgba(74,148,71,0)', lo - 150, '#4A9447', lo, '#4A9447', at(0.25), '#BFDDB2',
+    at(0.5), '#FCEBD9', at(0.75), '#EE9550', hi, '#8F3212', hi + 400, '#8F3212', hi + 401, 'rgba(143,50,18,0)'];
+}
+export function setReliefRange(map, lo, hi) { if (storyReady) map.setPaintProperty('relief', 'color-relief-color', reliefRamp(lo, hi)); }
+export function showRelief(map, on) { if (storyReady) map.setPaintProperty('relief', 'color-relief-opacity', on ? 0.85 : 0); }
+// built-up land up to and including step `upto` (-1: none). `live` keeps the pieces loading while a story is open.
+export function showBuilt(map, upto, live = true, opacity = 0.92) {
+  if (!storyReady) return;
+  BUILT.steps.forEach((_, i) => {
+    map.setLayoutProperty(`built-${i}`, 'visibility', live ? 'visible' : 'none');
+    map.setPaintProperty(`built-${i}`, 'raster-opacity', i <= upto ? opacity : 0);
+  });
+  map.setLayoutProperty('relief', 'visibility', live ? 'visible' : 'none');
+}
+// how the selected lake and its catchment are filled, and whether its drains show, for one step of a story
+export function lakeLook(map, { lakeFill = 0.9, catchFill = 0.10, drains = true, allDrains = null } = {}) {
+  map.setPaintProperty('lakes', 'fill-opacity', lakeFill);
+  map.setPaintProperty('catch-sel-fill', 'fill-opacity', catchFill);
+  map.setLayoutProperty('streams-sel', 'visibility', drains ? 'visible' : 'none');
+  if (allDrains !== null) map.setLayoutProperty('streams-all', 'visibility', allDrains ? 'visible' : 'none');
+}

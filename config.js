@@ -29,3 +29,17 @@ export const HMDA_EXTENT = [78.0045, 16.9652, 79.0502, 17.8967];
 
 // Rooftop harvest: share of the rain on a roof that can be collected (losses to evaporation and splash)
 export const RUNOFF = 0.8;
+
+// Story layers, read straight from the observatory's files on Source Cooperative (range requests, no tile server).
+// GROUND: FABDEM ground height, terrarium-encoded. BUILT: the year each 10 m square was first built-up, red channel
+// = year - 1980 (5 = 1985 or earlier ... 46 = first half of 2026), transparent = never built.
+const COOP = "https://data.source.coop/hyderabad-urban-observatory";
+export const GROUND = { url: `${COOP}/water-terrain/2026-12-31/raster/elevation_terrain.pmtiles`, minzoom: 8, maxzoom: 12,
+                        attribution: "Elevation: FABDEM V1-2, University of Bristol, CC BY-NC-SA 4.0" };
+export const BUILT = { url: `${COOP}/built-up/2026-12-31/raster/builtup_first_year_encoded.pmtiles`, minzoom: 8, maxzoom: 14,
+                       bounds: [77.995119, 16.957718, 79.055986, 17.902873],
+                       attribution: "Built-up: World Settlement Footprint, DLR and MindEarth, CC BY 4.0",
+                       // five-year steps (the last one runs to July 2026), each with its red: light = older
+                       steps: [1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2026],
+                       reds: ["#FDD9C9", "#FCBBA1", "#FC9272", "#FB6A4A", "#EF3B2C", "#CB181D", "#A50F15", "#7F0A10", "#4D0008"] };
+export const WEATHER_RAIN_URL = "https://hyderabad.urbanobservatory.in/live/weather#s-rain";

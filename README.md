@@ -1,6 +1,7 @@
 # Lake Atlas — Hyderabad
 
-Where each lake's water comes from, where it goes, and how much rain fell on its catchment. Live at
+Where each lake's water comes from, what is built on that land, where the water goes, and how much rain fell on its
+catchment, told as a story the map follows as you scroll. Live at
 **https://hyderabad.urbanobservatory.in/lakes/** (GitHub Pages, deploy = push to `main`). The old address
 `lakeatlas.hyderabad.urbanobservatory.in` is held by the redirect repo `to-lakeatlas`.
 
@@ -12,11 +13,27 @@ Fully static, no build step, no database. Restyled to the observatory design sys
 |---|---|
 | App (this repo) | `index.html`, `config.js`, `css/`, `js/`, `vendor/` (MapLibre 5, PMTiles, Lato, Outfit) |
 | Data, ~35 MB | obs-mumbai `/srv/obs/www/lakes/` → `https://api.urbanobservatory.in/lakes/` |
-| Data build | `observatory-work/lakes/build.py` (README there) |
+| Data build | `observatory-work/lakes/build.py` (README there); story figures `pipeline/story_stats.py` → `story.json` |
+| Story layers | FABDEM ground height and the built-up year tiles, read straight from Source Cooperative (`config.js` → `GROUND`, `BUILT`) |
 | Rain, every 15 min | `live-feed/lakes_rain.py` → `/srv/obs/www/lakes/rain.json` |
 | nginx for the data | `observatory-work/server/api/nginx-obs-api.conf`, `location /lakes/` |
 
 `config.js` → `DATA_URL` is the server on the live site and `/_data` on localhost.
+
+## The cards and the stories (Jan 2027)
+
+The map fills the page, cards float over it at the side and the page scrolls (`js/story.js`).
+
+- **City page** (`/lakes/`): "Read the city's story", "Search for your area", rain, rooftop harvest. The map is free.
+- **A story** (`?lake=<id>` or `?story=city`) opens as its own dark-framed view: scrolling anywhere moves it on and
+  the map follows each card; **Explore map** gives the map back, **Back to the city** (or the browser's Back) closes
+  it. A lake: the lake, its FTL sheet (where HMDA has one, with a link to HMDA's own PDF), the land that feeds it,
+  the ground (FABDEM colours), the drains, built-up on that land (added to the map five years at a time, in reds),
+  built-up inside the outline (on a satellite picture), rain and harvest, where its water goes, the end point, and
+  "Download this story as a PDF" (the browser's print, with a picture of the map). The city: the same flow for HMDA.
+- The built-up, roads, trees, ground and FTL-sheet figures come from `story.json`. Without it those cards are left
+  out and everything else still works, so the app can be pushed before the data is on the server.
+- `js/panel.js` now holds only the rain and harvest sections.
 
 ## How a click works
 
@@ -25,7 +42,8 @@ Fully static, no build step, no database. Restyled to the observatory design sys
   (catchments, streams, paths, lakes). `js/rain.js` adds up `rain.json` with the Thiessen weights.
 - **Anywhere else:** `js/grid.js` finds the nearest cell of the precomputed grid, which names the lake (or river)
   downhill.
-- `?lake=lake_00929` opens a lake, `?pt=lng,lat` a spot; `#map=zoom/lat/lng` keeps the view.
+- `?lake=ftl_2876` opens a lake's story, `?story=city` the city's, `?pt=lng,lat` a spot (its lake's story, or a card
+  on the city page); `#map=zoom/lat/lng` keeps the view on the city page.
 
 `js/place-search.js` is a fourth copy of the shared place search (maps viewer, City Timeline, Accessibility Atlas);
 keep it identical to the others.

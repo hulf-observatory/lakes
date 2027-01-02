@@ -46,65 +46,70 @@
   </div>
 </header>
 
-<div id="app">
-  <aside id="panel" aria-label="Details">
-    <button type="button" id="sheet-handle" aria-expanded="true" aria-controls="panel-body"><span></span><b id="sheet-label">Details</b></button>
-    <div id="panel-search"></div>
-    <div id="panel-head">
-      <button type="button" id="btn-back" class="back" hidden>← All lakes</button>
-      <p class="eyebrow" id="p-eyebrow"></p>
-      <h1 id="p-title">Lakes and their catchments</h1>
-      <p id="p-sub">Tap a lake to see where its water comes from and where it goes, or tap anywhere to see which lake that spot drains into.</p>
-    </div>
-    <div id="panel-body"></div>
-  </aside>
+<div id="map-wrap">
+  <div id="map" aria-label="Map of lakes, streams and catchments in HMDA"></div>
+  <div id="map-tip" hidden></div>
 
-  <main id="map-wrap">
-    <div id="map" aria-label="Map of lakes, streams and catchments in HMDA"></div>
-    <div id="map-tip" hidden></div>
-
-    <div id="tools">
-      <div id="search-box">
-      <div class="float search">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-        <input id="ps-input" type="search" placeholder="Find a lake or a place" aria-label="Find a lake or a place">
-      </div>
-      <div id="ps-results" class="float ps-pop" hidden></div>
-      </div>
-      <button type="button" id="btn-layers" class="float fbtn" aria-expanded="false" aria-controls="layers">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
-        Layers
-      </button>
-      <div id="layers" class="float card" hidden>
-        <p class="eyebrow">Base map</p>
-        <div class="seg" id="base-seg" role="radiogroup" aria-label="Base map"></div>
-        <p class="eyebrow">Show</p>
-        <label class="chk"><input type="checkbox" id="chk-streams"> All streams</label>
-        <label class="chk"><input type="checkbox" id="chk-catchments"> All catchments</label>
-        <div id="overlay-list"></div>
-        <p class="eyebrow">Terrain</p>
-        <label class="chk"><input type="checkbox" id="chk-3d"> 3D view</label>
-        <div id="terrain-ctl" hidden>
-          <label class="rng"><span>Height ×<b id="v-exag">3</b></span><input type="range" id="r-exag" min="1" max="10" step="0.5" value="3"></label>
-          <label class="rng"><span>Tilt <b id="v-pitch">60°</b></span><input type="range" id="r-pitch" min="0" max="85" step="1" value="60"></label>
-        </div>
+  <div id="tools">
+    <button type="button" id="btn-layers" class="float fbtn" aria-expanded="false" aria-controls="layers">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>
+      Layers
+    </button>
+    <div id="layers" class="float card" hidden>
+      <p class="eyebrow">Base map</p>
+      <div class="seg" id="base-seg" role="radiogroup" aria-label="Base map"></div>
+      <p class="eyebrow">Show</p>
+      <label class="chk"><input type="checkbox" id="chk-streams"> All streams</label>
+      <label class="chk"><input type="checkbox" id="chk-catchments"> All catchments</label>
+      <div id="overlay-list"></div>
+      <p class="eyebrow">Terrain</p>
+      <label class="chk"><input type="checkbox" id="chk-3d"> 3D view</label>
+      <div id="terrain-ctl" hidden>
+        <label class="rng"><span>Height ×<b id="v-exag">3</b></span><input type="range" id="r-exag" min="1" max="10" step="0.5" value="3"></label>
+        <label class="rng"><span>Tilt <b id="v-pitch">60°</b></span><input type="range" id="r-pitch" min="0" max="85" step="1" value="60"></label>
       </div>
     </div>
+  </div>
 
-    <details id="legend" class="float card">
-      <summary>Legend</summary>
-      <ul>
-        <li><i class="sw lake"></i>Lake</li>
-        <li><i class="ln bund"></i>Bund</li>
-        <li><i class="sw river"></i>River</li>
-        <li class="sel-only"><i class="sw sel"></i>Catchment</li>
-        <li class="sel-only"><i class="ln up"></i>Inflow</li>
-        <li class="sel-only"><i class="ln down"></i>Outflow</li>
-        <li class="sel-only"><i class="dot out"></i>Meets the river</li>
-      </ul>
-    </details>
-  </main>
+  <details id="legend" class="float card">
+    <summary>Legend</summary>
+    <ul>
+      <li><i class="sw lake"></i>Lake</li>
+      <li><i class="ln bund"></i>Bund</li>
+      <li><i class="sw river"></i>River</li>
+      <li class="sel-only"><i class="sw sel"></i>Catchment</li>
+      <li class="sel-only"><i class="ln up"></i>Inflow</li>
+      <li class="sel-only"><i class="ln down"></i>Outflow</li>
+      <li class="sel-only"><i class="dot out"></i>Meets the river</li>
+    </ul>
+  </details>
 </div>
+
+<!-- the cards: the city page, or a story (one lake, or the city), built by js/story.js -->
+<main id="story" aria-label="Details">
+  <div id="storybar">
+    <button type="button" class="btn" id="back">← Back to the city</button>
+    <b id="bar-name"></b>
+    <button type="button" class="btn" id="explore">Explore map</button>
+    <div class="dots" id="dots"></div>
+  </div>
+  <div class="print-only print-head"><h1 id="pr-title"></h1><p id="pr-sub"></p><img id="pr-map" alt="Map of the lake and the land that feeds it"></div>
+  <div id="steps"></div>
+</main>
+<!-- the search box lives in the "Search for your area" card; it waits here while a story is open -->
+<div id="search-home" hidden>
+  <div id="search-box">
+    <div class="search">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="ps-input" type="search" placeholder="Find a lake or a place" aria-label="Find a lake or a place">
+    </div>
+    <div id="ps-results" class="float ps-pop" hidden></div>
+  </div>
+</div>
+
+<div id="more" hidden><button type="button" id="more-btn">Scroll for more<span>↓</span></button></div>
+<div id="yr" hidden><small>Built-up by</small><b id="yr-n">1985</b></div>
+<div id="busy" hidden>Loading the map<i></i></div>
 
 <div id="about" class="sheet" role="dialog" aria-labelledby="about-title" hidden>
   <div class="sheet-card">
@@ -113,7 +118,9 @@
     <p>How water moves through the land around Hyderabad: the lakes of HMDA, the area that drains into each one (its catchment), the path its water takes to the next lake and on to a river, and how much rain fell on each catchment.</p>
     <h3>How to use it</h3>
     <ul>
-      <li><b>Tap a lake</b> to see the land that feeds it, the lakes above it, where its water goes next, its rain since February 2026, and how much rain its rooftops could collect.</li>
+      <li><b>Read the city's story</b> for the whole region: its lakes, the ground, the drains, and how the built-up land grew from 1985 to 2026.</li>
+      <li><b>Tap a lake</b>, or search for your area, to read that lake's story. Scroll, and the map follows: the lake, the land that feeds it, the ground, the drains, what is built there, its rain, and where its water goes. <b>Explore map</b> lets you move the map yourself; <b>Back to the city</b> closes the story.</li>
+      <li>At the end of a lake's story you can save it as a PDF, and open HMDA's own FTL sheet where there is one.</li>
       <li><b>Tap anywhere else</b> to see which lake the water from that spot runs into, or which river if no lake is on the way.</li>
       <li>Under <b>Layers</b>: change the base map, show all streams or catchments, show ward, circle or corporation outlines, and turn on the 3D view. On a phone, tilt with two fingers.</li>
       <li>The address in the browser changes with each lake you open, so you can share it.</li>
@@ -124,11 +131,15 @@
     <p><b>Drainage network.</b> From that point the flow direction is followed downhill, cell by cell, until it reaches another lake or a river. The paths follow the terrain, not straight lines. They show where the terrain sends water; drains, pipes and weirs are not in the model.</p>
     <p><b>Streams.</b> Cells that collect water from at least 1 hectare of land, ordered by the Strahler method.</p>
     <p><b>Rain.</b> Daily rain from Telangana's automatic weather stations (TGDPS). A rain day runs from 08:30 to 08:30 IST, the way the stations count it, and is named by the date it starts. Each catchment's rain is the area-weighted average of the stations nearest to its parts (Thiessen polygons). A station without a reading that day counts as no rain. The HMDA figure is the average of the stations. A gauge whose day is over 50 mm while none of its five nearest stations had a fifth of that is treated as faulty and left out.</p>
+    <p><b>Ground height.</b> The green-to-brown colours in a story are FABDEM, a 30 m elevation model with buildings and trees taken out. The drop shown for a lake is from the high ground of its catchment (the height that 99% of it lies below) to the lake.</p>
+    <p><b>Built-up land.</b> The year each 10 m square first shows as built-up, from the World Settlement Footprint (30 m squares up to 2015, 10 m from 2016), counted for the land that feeds each lake and inside each lake's outline. A square on an edge can be counted by mistake; this is not a survey of buildings.</p>
+    <p><b>Roads and trees.</b> Road length is OpenStreetMap roads for vehicles inside the catchment. Tree cover is the share of land under canopy 1 m or taller in the Meta and WRI canopy height map. Both are left out for a catchment that runs outside HMDA.</p>
+    <p><b>FTL sheets.</b> The survey date, full tank level, areas, bund length and notification dates on a lake's sheet card are from HMDA's sheets and list at lakes.hmda.gov.in, read on 27 December 2026.</p>
     <p><b>Rooftop harvest.</b> Rooftop area × rain × 0.8. Rooftop area is the footprint of the buildings in the catchment (Overture Maps, about 2.57 million buildings in HMDA); 0.8 allows for evaporation and other losses. It covers the dates you pick and is not a yearly figure.</p>
     <h3>Download</h3>
     <p>Publicly available lake shapes are on <a href="https://data.opencity.in/dataset/hyderabad-and-telangana-water-bodies" target="_blank" rel="noopener">OpenCity</a>. These are not FTL boundaries and may differ from the boundaries shown on this map.</p>
     <h3>Sources</h3>
-    <p>Lakes: HMDA FTL sheets; Government of Telangana water bodies list (OpenCity). Elevation: Google GEM-15, 15 m, CC BY 4.0. Buildings: Overture Maps Foundation. Rivers and boundaries: TGRAC. Rain: TGDPS, Planning Department, Government of Telangana. Base map: OpenFreeMap, © OpenStreetMap contributors.</p>
+    <p>Lakes: HMDA FTL sheets; Government of Telangana water bodies list (OpenCity). Elevation: Google GEM-15, 15 m, CC BY 4.0 (catchments and flow); FABDEM V1-2, University of Bristol, CC BY-NC-SA 4.0 (ground colours). Built-up: World Settlement Footprint, DLR and MindEarth, CC BY 4.0. Buildings: Overture Maps Foundation. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rivers and boundaries: TGRAC. Rain: TGDPS, Planning Department, Government of Telangana. Base map: OpenFreeMap, © OpenStreetMap contributors.</p>
     <h3>History</h3>
     <p>Built in 2026 and run by Amruth Kiran on his server until November 2026. Since then it is served as plain files from the observatory. In December 2026 the lakes were replaced with the FTL and OpenCity outlines, and the catchments and flow paths were worked out again on the 15 m elevation model.</p>
     <p class="fine">This site is under continuous development. Tell us what you think at <a href="mailto:hulf.observatory@gmail.com">hulf.observatory@gmail.com</a>. Processing and metadata CC BY 4.0; each layer keeps its source's licence. <a href="https://hyderabad.urbanobservatory.in/disclaimer">Disclaimer</a></p>

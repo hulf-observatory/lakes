@@ -1,11 +1,11 @@
-// Lake Atlas: loads the data, builds the map, and wires clicks, the panel, the controls and the address.
+// Lake Atlas: loads the data, builds the map, and wires clicks, the cards (js/story.js), the controls and the address.
 import { DATA_URL, HMDA_EXTENT } from '../config.js';
 import { createMap, highlight, clearHighlight, setPoint, setHover, baseChoices, setBase, setVisible, set3D, get3D, setExaggeration } from './map.js';
 import { initNetwork, walk, lake, isHmdaLake, lakeCount, lakeName, hmdaLakes } from './network.js';
 import { initRain, lakeRain, hmdaRain, rainAsOf } from './rain.js';
 import { initGrid, lookup } from './grid.js';
-import { renderOverview, renderLake, renderSpot } from './panel.js';
-import { createPlaceSearch } from './place-search.js';
+import { createStory } from './story.js';
+import { createPlaceSearch, clearPlaceMarker } from './place-search.js';
 
 const $ = (id) => document.getElementById(id);
 const phone = () => matchMedia('(max-width: 767px)').matches;
@@ -13,14 +13,14 @@ const loader = (t, pct) => { $('loader-text').textContent = t; $('loader-bar').f
 const json = (p, fallback) => fetch(`${DATA_URL}/${p}`).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${p}: ${r.status}`))))
   .catch((e) => { if (fallback !== undefined) { console.warn(e.message); return fallback; } throw e; });
 
-let map, ctx;
+let map, ctx, story;
 
 async function main() {
   loader('Loading the network', 15);
-  const [graph, boundary, weights, rain, roof, totals, ovList] = await Promise.all([
+  const [graph, boundary, weights, rain, roof, totals, ovList, figures] = await Promise.all([
     json('graph.json'), json('boundary.json'), json('station_weights.json'),
     json('rain.json', { dates: [], st: {}, open: 0 }), json('roof_area_by_catchment.json', { lake_catchment: {} }),
-    json('hmda_totals.json', null), json('overlays/manifest.json', []),
+    json('hmda_totals.json', null), json('overlays/manifest.json', []), json('story.json', null),
   ]);
   initNetwork(graph);
   initRain(rain, weights);
@@ -29,7 +29,7 @@ async function main() {
   // rivers the HMDA lakes end in, by number of lakes
   const rc = {};
   for (const rec of Object.values(graph.lakes)) if (rec.h && rec.tr) rc[rec.tr] = (rc[rec.tr] || 0) + 1;
-  ctx = { roof, totals, lakeCount: lakeCount(), rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), open: (id) => openLake(id), locate };
+  ctx = { roof, totals, lakeCount: lakeCount(), rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), hmdaSeries: hmdaRain };
 
   loader('Drawing the map', 45);
   const sharedView = location.hash.includes('map=');      // a shared link with its own map position: keep it
@@ -37,25 +37,28 @@ async function main() {
   loader('Almost there', 85);
   await initGrid().catch((e) => console.warn('grid:', e.message));
 
-  placeSearch(); matchMedia('(max-width: 767px)').addEventListener('change', placeSearch);
-  $('btn-back').addEventListener('click', () => overview(true));
+  story = createStory({ map, S: figures, ctx, hooks: { back: () => overview({ fit: true, push: true }), openLake: (id) => openLake(id), openCity: () => openCity(),
+    locate, allStreams: () => $('chk-streams').checked } });
   wireMap();
   wireControls(overlays);
   wireBar();
   wireSearch();
 
-  const q = new URLSearchParams(location.search);
-  const id = q.get('lake'), pt = (q.get('pt') || '').split(',').map(Number);
-  if (id && lake(id)) openLake(id, { fly: !sharedView });
-  else if (pt.length === 2 && pt.every(Number.isFinite)) openSpot({ lng: pt[0], lat: pt[1] });
-  else overview();
+  route(!sharedView);
+  addEventListener('popstate', () => route(true));
 
   $('loader').classList.add('done');
 }
 
-// ---------------- states ----------------
-// the search box sits at the top of the side panel; on a phone, where the panel is a sheet at the bottom, on the map
-function placeSearch() { (phone() ? $('tools') : $('panel-search')).prepend($('search-box')); }
+// ---------------- states: the city page, the city's story, a lake's story, a spot ----------------
+function route(fit) {
+  const q = new URLSearchParams(location.search);
+  const id = q.get('lake'), pt = (q.get('pt') || '').split(',').map(Number);
+  if (id && lake(id)) openLake(id, { push: false });
+  else if (q.get('story') === 'city') openCity(false);
+  else if (pt.length === 2 && pt.every(Number.isFinite)) openSpot({ lng: pt[0], lat: pt[1] }, false);
+  else overview({ fit });
+}
 
 function locate() {
   const msg = $('loc-msg');
@@ -69,60 +72,66 @@ function locate() {
   }, () => say('Could not find your location. Type your area in the box above instead.'), { timeout: 10000 });
 }
 
-function overview(fit) {
-  $('btn-back').hidden = true;
-  clearHighlight(map); setPoint(map, null);
+function overview({ fit, push, spot } = {}) {
+  clearHighlight(map);
+  if (!spot) setPoint(map, null);
   $('legend').classList.remove('has-sel');
-  renderOverview({ ...ctx, series: hmdaRain() });
-  setAddress({});
-  if (fit) map.fitBounds([[HMDA_EXTENT[0], HMDA_EXTENT[1]], [HMDA_EXTENT[2], HMDA_EXTENT[3]]], { padding: 30, duration: 1600 });
+  story.landing(spot);
+  if (!spot) setAddress({}, push);
+  if (fit) map.fitBounds([[HMDA_EXTENT[0], HMDA_EXTENT[1]], [HMDA_EXTENT[2], HMDA_EXTENT[3]]], { padding: story.landingPad(), duration: push ? 1600 : 0 });
 }
 
-function openLake(id, { spot, fly = true } = {}) {
+function openCity(push = true) {
+  clearHighlight(map); setPoint(map, null); clearPlaceMarker();
+  $('legend').classList.remove('has-sel');
+  story.city();
+  setAddress({ story: 'city' }, push);
+}
+
+function openLake(id, { spot, push = true } = {}) {
   const n = walk(id);
   if (!n) return;
-  $('btn-back').hidden = false;
+  closeMenus(); clearPlaceMarker();
   highlight(map, n);
   $('legend').classList.add('has-sel');
   if (!spot) setPoint(map, null);
-  renderLake(n, { ...ctx, series: lakeRain(id) }, spot);
-  setAddress(spot ? { pt: spot } : { lake: id });
-  if (fly && n.bbox) {
-    const pad = phone() ? { top: 60, bottom: 30, left: 30, right: 30 } : { top: 70, bottom: 50, left: 120, right: 70 };
-    map.fitBounds([[n.bbox[0], n.bbox[1]], [n.bbox[2], n.bbox[3]]], { padding: pad, maxZoom: 15, duration: 1600 });
-  }
-  openSheet();
+  story.lake(n, lakeRain(id), spot);
+  setAddress(spot ? { pt: spot } : { lake: id }, push);
 }
 
-async function openSpot(spot) {
+async function openSpot(spot, push = true) {
   setPoint(map, [spot.lng, spot.lat]);
-  $('btn-back').hidden = false;
   const cell = await lookup(spot.lng, spot.lat);
-  if (cell?.lake && lake(cell.lake)) { openLake(cell.lake, { spot: { ...spot, elev: cell.elev } }); return; }
-  clearHighlight(map);
-  $('legend').classList.remove('has-sel');
-  renderSpot(spot, cell);
-  setAddress({ pt: spot });
-  openSheet();
+  if (cell?.lake && lake(cell.lake)) { openLake(cell.lake, { spot: { ...spot, elev: cell.elev }, push }); return; }
+  const card = !cell ? { eyebrow: 'This spot', title: 'Outside the map', text: 'This map covers only the Hyderabad metropolitan area (HMDA).' }
+    : cell.river ? { eyebrow: 'Rain falling here flows to', title: `the ${cell.river}`,
+      text: `It reaches the <b>${cell.river}</b>${cell.toRiver ? ` after ${cell.toRiver >= 1000 ? `${(cell.toRiver / 1000).toFixed(1)} km` : `${Math.round(cell.toRiver)} m`}` : ''} without passing through a lake.` }
+      : { eyebrow: 'Rain falling here flows to', title: 'no lake or river found', text: 'No lake or river was found downhill of this spot.' };
+  overview({ spot: card });
+  setAddress({ pt: spot }, push);
 }
 
-function setAddress({ lake: id, pt }) {
+// the address follows what is open, so it can be shared and the browser's Back button closes a story
+function setAddress({ lake: id, pt, story: st }, push) {
   const u = new URL(location.href);
-  u.searchParams.delete('lake'); u.searchParams.delete('pt');
+  for (const k of ['lake', 'pt', 'story']) u.searchParams.delete(k);
   if (id) u.searchParams.set('lake', id);
   if (pt) u.searchParams.set('pt', `${pt.lng.toFixed(5)},${pt.lat.toFixed(5)}`);
-  history.replaceState(null, '', u);
+  if (st) u.searchParams.set('story', st);
+  if (push && u.search !== location.search) history.pushState(null, '', u); else history.replaceState(null, '', u);
 }
 
 // ---------------- map ----------------
 function wireMap() {
   const tip = $('map-tip'), wrap = $('map-wrap');
+  const offMap = (e) => e.originalEvent?.target?.closest?.('#tools, #legend');
   const hitLake = (e) => {
     const t = get3D() ? 8 : 3;
     const f = map.queryRenderedFeatures([[e.point.x - t, e.point.y - t], [e.point.x + t, e.point.y + t]], { layers: ['lakes'] });
     return f.find((x) => isHmdaLake(x.properties.lake_id)) || null;
   };
   map.on('click', (e) => {
+    if (offMap(e)) return;
     closeMenus();
     const f = hitLake(e);
     if (f) openLake(f.properties.lake_id);
@@ -174,7 +183,7 @@ function wireBar() {
   ab.addEventListener('click', (e) => { e.stopPropagation(); closeMenus(); setAbout(about.hidden); });
   $('about-close').addEventListener('click', () => setAbout(false));
   about.addEventListener('click', (e) => { if (e.target === about) setAbout(false); });
-  const reset = () => { closeMenus(); overview(true); };
+  const reset = () => { closeMenus(); overview({ fit: true, push: true }); };
   $('btn-reset').addEventListener('click', reset);
   $('brand-home').addEventListener('click', reset);
 
@@ -183,13 +192,6 @@ function wireBar() {
   document.addEventListener('click', closeMenus);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenus(); setAbout(false); } });
 
-  const panel = $('panel'), h = $('sheet-handle');
-  h.addEventListener('click', () => { const min = !panel.classList.contains('min'); panel.classList.toggle('min', min); h.setAttribute('aria-expanded', String(!min)); setTimeout(() => map.resize(), 260); });
-}
-
-function openSheet() {
-  const panel = $('panel');
-  if (panel.classList.contains('min')) { panel.classList.remove('min'); $('sheet-handle').setAttribute('aria-expanded', 'true'); setTimeout(() => map.resize(), 260); }
 }
 
 function closeMenus() {
