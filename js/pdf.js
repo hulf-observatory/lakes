@@ -4,7 +4,7 @@
 //         left: [{ h, rows: [[k, v]], flow: [[name, dist, kind]], note }], right: [...same, or { h, bars: [labels, values] }],
 //         spot: [lon, lat] of the lake for the key map, sources, disclaimer, url, sheetUrl, time, forWhom (the email address the PDF was asked with) }
 
-import { HMDA, ORR } from './key-map-lines.js';
+import { HMDA, ORR, MUSI, LAKES } from './key-map-lines.js';
 
 const MM = 8;                                   // canvas dots per millimetre (about 200 dpi)
 const W = 210, H = 297, L = 15, R = 195, T = 14;
@@ -84,20 +84,23 @@ function column(g, blocks, x, y, width, colours) {
   return y;
 }
 
-// where the lake is: the HMDA boundary, the Outer Ring Road and a red dot, in a white box whose top right corner is x, y
+// where the lake is: the HMDA boundary, the Outer Ring Road, the Musi, the two reservoirs, Hussain Sagar and a red dot, in a white box whose top right corner is x, y
 function keyMap(g, spot, xr, y) {
-  const w = 28, h = 31, x = xr - w, kx = Math.cos(17.4 * Math.PI / 180);
+  const w = 28, h = 34, foot = 8.5, x = xr - w, kx = Math.cos(17.4 * Math.PI / 180);
   const pts = [...HMDA, spot], x0 = Math.min(...pts.map((p) => p[0])), x1 = Math.max(...pts.map((p) => p[0])), y0 = Math.min(...pts.map((p) => p[1])), y1 = Math.max(...pts.map((p) => p[1]));
-  const s = Math.min((w - 3) / ((x1 - x0) * kx), (h - 7) / (y1 - y0));
-  const at = ([a, b]) => [x + w / 2 + (a - (x0 + x1) / 2) * kx * s, y + 1.5 + (h - 7) / 2 - (b - (y0 + y1) / 2) * s];
+  const s = Math.min((w - 3) / ((x1 - x0) * kx), (h - foot - 1.5) / (y1 - y0));
+  const at = ([a, b]) => [x + w / 2 + (a - (x0 + x1) / 2) * kx * s, y + 1.5 + (h - foot - 1.5) / 2 - (b - (y0 + y1) / 2) * s];
   const shape = (ring) => { g.beginPath(); ring.forEach((p, i) => { const q = at(p); if (i) g.lineTo(...q); else g.moveTo(...q); }); g.closePath(); };
   g.fillStyle = '#fff'; g.fillRect(x, y, w, h); g.strokeStyle = LINE; g.lineWidth = 0.25; g.strokeRect(x, y, w, h);
   shape(HMDA); g.fillStyle = '#F3F4F6'; g.fill(); g.strokeStyle = INK; g.lineWidth = 0.25; g.stroke();
   shape(ORR); g.strokeStyle = '#9CA3AF'; g.lineWidth = 0.5; g.stroke();
+  g.fillStyle = g.strokeStyle = '#3F76B0'; g.lineWidth = 0.3; for (const r of MUSI) { shape(r); g.fill(); g.stroke(); }
+  g.lineWidth = 0.1; for (const r of LAKES) { shape(r); g.fill(); g.stroke(); }
   g.beginPath(); g.arc(...at(spot), 1, 0, 7); g.fillStyle = '#CB181D'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 0.3; g.stroke();
   g.font = font(400, 6); g.fillStyle = TEXT2; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  let kxp = x + 1.5; const ky = y + h - 1.4;
-  for (const [c, lw, t] of [[INK, 0.25, 'HMDA'], ['#9CA3AF', 0.5, 'Ring Road']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(kxp, ky - 0.7); g.lineTo(kxp + 2.4, ky - 0.7); g.stroke();
+  let kxp = x + 1.5, ky = y + h - 4.4;
+  for (const [c, lw, t] of [[INK, 0.25, 'HMDA'], ['#9CA3AF', 0.5, 'Ring Road'], ['#3F76B0', 0.6, 'Musi and main lakes']]) {
+    if (lw === 0.6) { kxp = x + 1.5; ky += 3; } g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); g.moveTo(kxp, ky - 0.7); g.lineTo(kxp + 2.4, ky - 0.7); g.stroke();
     g.fillText(t, kxp + 3.1, ky); kxp += 3.1 + g.measureText(t).width + 1.8; }
 }
 
