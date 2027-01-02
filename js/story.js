@@ -5,13 +5,12 @@
 //             at a tilt), in all catchments.
 //   lake      one lake's story, in its own dark-framed view: the lake, its FTL sheet, catchment, elevation, drains,
 //             built-up, lake area, rain, downstream, outlet, download. "Start again" goes back to the main page.
-// ONE card stays in place and changes as the page scrolls: every step owns a stretch of the page's height (`data-y`
-// is where it starts, `data-len` how long it is) and the step whose stretch holds the scroll position is shown.
-// Plain scrolling anywhere (over the map too) moves the story on. The map can still be moved: drag to pan, Cmd or Ctrl
-// + scroll to zoom, two fingers on a phone (MapLibre's cooperative gestures); the next card puts the view back.
-// Titles are the standard plain names (observatory-work/DESIGN-SYSTEM.md section 9a). The figures for the built-up,
-// roads, trees, elevation and FTL-sheet cards come from story.json (observatory-work/lakes/pipeline/story_stats.py);
-// without that file those cards are left out and the rest still works.
+// The cards move up one after another as the page scrolls; the card that has crossed a line on the screen is the
+// current one and the map shows what it is about.
+// A switch at the bottom picks what scrolling does. "Story": scrolling anywhere, over the map too, moves the cards
+// and the map ignores the mouse and fingers. "Map": the cards step aside and scrolling zooms the map, dragging moves
+// it, a tap opens a lake. Going back to Story puts the map back on the current card.
+
 import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
 import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, lakeLook, markLake, BUILT_STEPS, BUILT_REDS } from './map.js';
 import { lakeName } from './network.js';
@@ -92,7 +91,7 @@ export function createStory({ map, S, ctx, hooks }) {
     out.push({ key: 'c-lakes', html: `<p class="eyebrow">Search</p><div id="search-slot"></div>
       <div class="acts"><button type="button" class="btn" data-act="locate">Use my location</button></div>
       <p class="note" id="loc-msg" hidden></p>
-      <p class="note">Search, or tap a lake on the map, to open that lake.</p>
+      <p class="note">Search here, or switch to <b>Map</b> at the bottom and tap a lake.</p>
       <hr><p class="eyebrow">Lakes</p>${big(n0(ctx.lakeCount), 'lakes in HMDA')}
       ${C ? `<ul class="rows">${row('With an FTL boundary from HMDA', n0(C.ftl))}
         ${C.la ? row('Lake area, all lakes together', `${area(C.la)} · ${pct(C.la, C.area)} of HMDA`) : ''}</ul>` : ''}` });
@@ -205,7 +204,7 @@ export function createStory({ map, S, ctx, hooks }) {
   }
 
   // ---------------- the map follows the story ----------------
-  const pad = () => (phone() ? { top: 90, bottom: Math.round(innerHeight * 0.5), left: 24, right: 24 } : { top: 50, bottom: 50, left: 500, right: 50 });
+  const pad = () => (phone() ? { top: 90, bottom: Math.round(innerHeight * 0.42), left: 24, right: 24 } : { top: 50, bottom: 50, left: 500, right: 50 });
   // every move also sets the tilt: flat, unless the card asks for a tilt or the person turned on 3D
   const fit = (bb, maxZoom = 16, dur = 1600, pitch = 0) => { if (!bb) return;
     const cam = map.cameraForBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad(), maxZoom });
@@ -255,28 +254,32 @@ export function createStory({ map, S, ctx, hooks }) {
   function go(i) {
     if (i === cur) return; cur = i;
     document.querySelectorAll('#dots i').forEach((el, k) => el.classList.toggle('on', k <= i));
-    document.querySelectorAll('#steps .step').forEach((el, k) => { el.classList.toggle('on', k === i); if (k === i) el.scrollTop = 0; });
     look(steps[i].key); view(steps[i].key);
   }
-  // each step's stretch of the page: its start (y) and length; the built-up steps are longer, for the years
-  let spans = [];
-  function layout() {
-    const unit = Math.round(innerHeight * 0.75);
-    let y = 0;
-    spans = steps.map((s) => { const len = unit * (BUILT_ON.includes(s.key) ? 2.4 : 1), o = { y, len }; y += len; return o; });
-    $('scroller').style.height = `${y + innerHeight - unit + 40}px`;
-    document.querySelectorAll('#steps .step').forEach((el, k) => { el.dataset.y = spans[k].y; el.dataset.len = spans[k].len; });
-  }
+  const mapMode = () => document.body.classList.contains('mapmode');
   function onScroll() {
-    if (!steps.length) return;
+    if (!steps.length || mapMode()) return;
+    const line = innerHeight * (phone() ? 0.8 : 0.4), els = document.querySelectorAll('#steps .step');
     let i = 0;
-    spans.forEach((s, k) => { if (scrollY + 1 >= s.y) i = k; });
+    els.forEach((el, k) => { if (el.getBoundingClientRect().top < line) i = k; });
     go(i);
-    if (BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this step
-      const pr = Math.min(1, Math.max(0, (scrollY - spans[i].y) / (spans[i].len * 0.8)));
+    if (BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this card
+      const r = els[i].getBoundingClientRect();
+      const pr = Math.min(1, Math.max(0, (line - r.top) / (r.height * 0.75)));
       paintStep(Math.round(pr * (BUILT_STEPS.length - 1)));
     }
-    $('more').hidden = i >= steps.length - 1;
+    $('more').hidden = i >= steps.length - 1 || innerHeight + scrollY > document.documentElement.scrollHeight - innerHeight * 0.5;
+  }
+  // Story or Map: what scrolling does
+  let keepY = 0;
+  function setMode(m) {
+    const on = m === 'map';
+    if (on === mapMode()) return;
+    if (on) keepY = scrollY;                     // the page does not scroll in Map mode: remember the place
+    document.body.classList.toggle('mapmode', on);
+    if (!on) scrollTo(0, keepY);
+    document.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.mode === 'map') === on)));
+    if (on) { $('more').hidden = true; $('yr').hidden = true; } else { cur = -1; onScroll(); }
   }
 
   // ---------------- drawing a view ----------------
@@ -285,7 +288,8 @@ export function createStory({ map, S, ctx, hooks }) {
     kind = k; steps = list; cur = -1; shownStep = -2;
     document.body.classList.toggle('story', kind === 'lake');
     $('steps').innerHTML = steps.map((s, i) => `<section class="step${s.noPrint ? ' no-print' : ''}" data-i="${i}" data-k="${s.key}">${s.html}</section>`).join('');
-    layout();
+    document.body.classList.remove('mapmode');
+    document.querySelectorAll('#mode button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === 'story')));
     $('dots').innerHTML = steps.map(() => '<i></i>').join('');
     $('bar-name').innerHTML = kind === 'lake' ? `<small>${esc(eyebrow)}</small>${esc(title)}` : '';
     $('pr-title').textContent = title || '';
@@ -347,10 +351,14 @@ export function createStory({ map, S, ctx, hooks }) {
 
   // ---------------- wiring ----------------
   addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', () => { if (steps.length) { layout(); onScroll(); } });
+  addEventListener('resize', onScroll);
+  $('mode').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setMode(b.dataset.mode); });
   map.once('load', () => { if (steps.length) { first = true; cur = -1; onScroll(); first = false; } });
   $('back').addEventListener('click', () => hooks.back());
-  $('more-btn').addEventListener('click', () => { const s = spans[Math.min(cur + 1, steps.length - 1)]; if (s) scrollTo({ top: s.y + 2, behavior: 'smooth' }); });
+  $('more-btn').addEventListener('click', () => {
+    const el = document.querySelectorAll('#steps .step')[Math.min(cur + 1, steps.length - 1)];
+    if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight * (phone() ? 0.5 : 0.25), behavior: 'smooth' });
+  });
   $('steps').addEventListener('click', (e) => {
     const t = e.target.closest('[data-act], [data-lake]'); if (!t) return;
     if (t.dataset.lake) return hooks.openLake(t.dataset.lake);

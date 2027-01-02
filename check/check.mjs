@@ -91,8 +91,7 @@ const text = (id) => evaluate(`document.getElementById('${id}').innerText`);
 const cards = () => evaluate("[...document.querySelectorAll('#steps .step')].map((s) => s.dataset.k).join()");
 // textContent, not innerText: only one card shows at a time and innerText of a hidden card is empty
 const card = (k) => evaluate(`(document.querySelector('#steps .step[data-k="${k}"]')?.textContent || '').replace(/\\s+/g, ' ')`);
-// scroll to a card's stretch of the page; `part` (0 to 1) is how far into it
-const toCard = async (k, part = 0) => { await evaluate(`(() => { const s = document.querySelector('#steps .step[data-k="${k}"]'); scrollTo(0, +s.dataset.y + 2 + ${part} * s.dataset.len); })()`); await sleep(2500); };
+const toCard = async (k, off = 0) => { await evaluate(`(() => { const s = document.querySelector('#steps .step[data-k="${k}"]'); scrollTo(0, s.getBoundingClientRect().top + scrollY - innerHeight * 0.35 + ${off}); })()`); await sleep(2500); };
 function expect(step, cond, detail) { if (!cond) problems.push(`${step}: ${detail}`); else console.log('ok  ', step); }
 
 // 1. the main page: HMDA's story, with the search box in its first card
@@ -104,14 +103,19 @@ expect('main page rain', /\d+(\.\d)? ?mm/.test(await card('c-rain')), (await car
 expect('search box in its card', await evaluate("!!document.querySelector('#search-slot #ps-input')"), 'not there');
 expect('main page not in the dark frame', await evaluate("!document.body.classList.contains('story')"), 'story class set');
 expect('main page built-up', /of the land that feeds the lakes is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
-expect('map moves with drag, story with scroll', await evaluate("window.__lakesMap.cooperativeGestures.isEnabled() && getComputedStyle(document.getElementById('map-wrap')).pointerEvents !== 'none'"), 'gestures');
+expect('Story mode: the map ignores the mouse', await evaluate("getComputedStyle(document.getElementById('map')).pointerEvents === 'none'"), 'map takes the mouse');
+await evaluate("document.querySelector('#mode [data-mode=map]').click()");
+await sleep(500);
+expect('Map mode: map free, cards aside', await evaluate("getComputedStyle(document.getElementById('map')).pointerEvents !== 'none' && getComputedStyle(document.getElementById('steps')).display === 'none'"), 'map not freed');
+await evaluate("document.querySelector('#mode [data-mode=story]').click()");
+await sleep(500);
+expect('back to Story', await evaluate("getComputedStyle(document.getElementById('steps')).display !== 'none'"), 'cards not back');
 await shot('1-main');
 await toCard('c-elev');
 expect('main page ground colours', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
-await toCard('c-built', 0.5);
+await toCard('c-built', 300);
 expect('main page year badge', await evaluate("!document.getElementById('yr').hidden && +document.getElementById('yr-n').textContent > 1985"), await text('yr-n'));
 await shot('2-main-built');
-expect('one card at a time', await evaluate("document.querySelectorAll('#steps .step.on').length === 1"), 'more or fewer than one');
 await toCard('c-xlake');
 expect('example lake', /of its lake area shows as built-up/.test(await card('c-xlake')) && await evaluate("JSON.stringify(window.__lakesMap.getFilter('lake-sel')).includes('_')"), (await card('c-xlake')).slice(0, 120));
 await shot('2b-example-lake');
@@ -127,7 +131,7 @@ expect('lake river', /to the Manjra/.test(await card('river')), (await card('riv
 expect('lake highlight', await evaluate("JSON.stringify(window.__lakesMap.getFilter('lake-sel')).includes('ftl_2876')"), 'selection filter');
 await toCard('elev');
 expect('ground colours on', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
-await toCard('onland', 0.5);
+await toCard('onland', 300);
 // built-up goes on the map once its pieces for this view are in: give it up to 12 seconds
 for (let i = 0; i < 24 && !(await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0")); i++) await sleep(500);
 expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built', 'color-relief-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');

@@ -104,7 +104,6 @@
   </div>
   <div class="print-only print-head"><h1 id="pr-title"></h1><p id="pr-sub"></p><img id="pr-map" alt="Map of the lake and the land that feeds it"></div>
   <div id="steps"></div>
-  <div id="scroller" aria-hidden="true"></div>
 </main>
 <!-- the search box lives in the first card of the main page; it waits here while a lake's story is open -->
 <div id="search-home" hidden>
@@ -117,6 +116,8 @@
   </div>
 </div>
 
+<!-- what scrolling does: move the story, or move the map -->
+<div id="mode" role="group" aria-label="Scrolling moves"><button type="button" data-mode="story" aria-pressed="true">Story</button><button type="button" data-mode="map" aria-pressed="false">Map</button></div>
 <div id="more" hidden><button type="button" id="more-btn">Scroll for more<span>↓</span></button></div>
 <div id="yr" hidden><small>Built-up by</small><b id="yr-n">1985</b></div>
 <div id="busy" hidden>Loading the map<i></i></div>
@@ -131,7 +132,7 @@
     <ul>
       <li><b>Scroll</b> the first page for all of HMDA: its lakes, elevation, drains, and how the built-up land grew from 1985 to 2026. The map follows each card.</li>
       <li><b>Tap a lake</b>, or search a place, to open that lake. Scroll, and the map follows: the lake, its catchment, elevation, drains, built-up, its rain, and where its water goes. <b>Start again</b> goes back to the first page.</li>
-      <li><b>To move the map yourself</b>, drag it, and hold Cmd or Ctrl while you scroll to zoom. On a phone use two fingers. The next card puts the view back.</li>
+      <li><b>Story | Map</b> at the bottom picks what scrolling does. In <b>Story</b>, scrolling anywhere moves the cards. In <b>Map</b>, scrolling zooms the map, dragging moves it, and a tap on a lake opens it.</li>
       <li>At the end of a lake's story you can save it as a PDF, and open HMDA's own FTL sheet where there is one.</li>
       <li>On the first page, <b>tap anywhere else</b> to see which lake the water from that spot runs into, or which river if no lake is on the way.</li>
       <li>Under <b>Layers</b>: change the base map, show all streams or catchments, show ward, circle or corporation outlines, and turn on the 3D view.</li>

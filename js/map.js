@@ -82,7 +82,7 @@ export async function createMap(container, boundary, overlays) {
     container, style: buildStyle(vec), bounds: [[78.0045, 16.9652], [79.0502, 17.8967]], fitBoundsOptions: { padding: 30 },
     minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, maxBounds: MAX_BOUNDS, maxPitch: 85, hash: 'map',
     attributionControl: false, dragRotate: true,
-    cooperativeGestures: true,      // plain scroll and one finger move the story; Cmd/Ctrl + scroll and two fingers move the map
+    cooperativeGestures: false,     // in Story mode the map gets no mouse or touch at all (css); in Map mode it is free
   });
   window.__lakesMap = map;   // for the headless check (check/check.mjs)
   map.addControl(new ml.AttributionControl({ compact: true }), 'bottom-right');

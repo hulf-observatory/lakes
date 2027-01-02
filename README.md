@@ -24,8 +24,11 @@ Fully static, no build step, no database. Restyled to the observatory design sys
 
 The map fills the page, cards float over it at the side and the page scrolls (`js/story.js`).
 
-- **One card stays in place** and changes as the page scrolls (`js/story.js`): each step owns a stretch of the
-  page's height and the step that holds the scroll position is shown. Each step shows only its own layers.
+- **Cards** move up one after another as the page scrolls (`js/story.js`); the card that has crossed a line on the
+  screen is the current one and the map shows only that card's layers.
+- **Story | Map** switch at the bottom picks what scrolling does. Story: scrolling anywhere moves the cards and the
+  map ignores mouse and touch (`pointer-events: none`). Map (`body.mapmode`): the cards step aside, the page does not
+  scroll, and the map zooms, drags and opens a lake on a tap. No Cmd/Ctrl key anywhere.
 - **Main page** (`/lakes/`), in order: search and lakes (lakes only on the map) · rain · rooftop harvest · how it
   works (elevation, drains) · built-up inside a lake (an example picked at random from lakes whose lake area is half
   or more built-up, "Another lake" picks again) · built-up inside all lake areas · built-up in a catchment (a random
@@ -35,8 +38,6 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   downstream, outlet, download. No satellite picture. **Start again** (or the browser's Back) closes it.
 - **Print** ("Download this story as a PDF", the browser's print): says "lake extent", leaves out the FTL sheet
   card and the words FTL and bund, and ends with a disclaimer.
-- Plain scrolling anywhere, over the map too, moves the story. The map can still be moved: drag to pan, Cmd or Ctrl +
-  scroll to zoom, two fingers on a phone (MapLibre's `cooperativeGestures`); the next card puts the view back.
 - The page opens as soon as the lakes are drawn; ground colours and built-up load behind. Program files are
   fetched together (`modulepreload` in `index.html`).
 - Card titles and buttons use the standard terms of `observatory-work/DESIGN-SYSTEM.md` section 9a.

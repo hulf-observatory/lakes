@@ -60,11 +60,17 @@ a:hover { text-decoration-color: var(--ink); }
 #map-wrap { position: fixed; top: var(--top); left: 0; right: 0; bottom: 0; }
 #map { position: absolute; inset: 0; }
 #map-wrap.hover .maplibregl-canvas { cursor: pointer; }
-#story { position: relative; width: var(--col); margin-top: var(--top); z-index: 5; pointer-events: none; }
-/* one card stays in place and changes as the page scrolls: the steps are stacked in a fixed box and only the current
-   one shows; #scroller gives the page its height (js/story.js sets it) */
-#steps { position: fixed; top: calc(var(--top) + 12px); left: 16px; width: calc(var(--col) - 16px); }
-#scroller { pointer-events: none !important; }
+#story { position: relative; width: var(--col); margin-top: var(--top); padding: 12px 0 45vh 16px; z-index: 5; pointer-events: none; }
+/* Story mode: the map ignores the mouse and fingers, so scrolling anywhere moves the cards. Map mode (body.mapmode):
+   the cards step aside, the page does not scroll, and the map is free. */
+body:not(.mapmode) #map { pointer-events: none; }
+body:not(.mapmode) .maplibregl-ctrl-top-right { display: none; }
+body.mapmode { overflow: hidden; }
+body.mapmode #steps, body.mapmode #more { display: none; }
+#mode { position: fixed; bottom: 18px; left: calc(var(--col) + (100% - var(--col)) / 2); transform: translateX(-50%); z-index: 8; display: flex;
+  background: var(--surface); border-radius: 22px; box-shadow: var(--shadow-float); padding: 3px; }
+#mode button { height: 38px; padding: 0 18px; border: 0; border-radius: 19px; background: none; font: inherit; font-weight: 700; font-size: 14px; color: var(--ink); cursor: pointer; }
+#mode button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 #story > * { pointer-events: auto; }
 .btn { display: inline-flex; align-items: center; height: 40px; padding: 0 14px; border: 1px solid var(--border-2); border-radius: var(--r-ctl); background: var(--surface);
   cursor: pointer; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--ink); }
@@ -74,10 +80,8 @@ a:hover { text-decoration-color: var(--ink); }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 
 /* ---------- cards ---------- */
-.step { position: absolute; top: 0; left: 0; right: 0; max-height: calc(100vh - var(--top) - 84px); overflow-y: auto; overscroll-behavior: auto;
-  padding: 22px 22px 24px; background: rgba(255,255,255,.97); border-radius: var(--r-float); box-shadow: var(--shadow-float);
-  opacity: 0; visibility: hidden; transform: translateY(8px); transition: opacity .25s ease, transform .25s ease, visibility 0s .25s; }
-.step.on { opacity: 1; visibility: visible; transform: none; transition: opacity .25s ease, transform .25s ease; }
+.step { margin: 0 0 12px; padding: 22px 22px 24px; background: rgba(255,255,255,.97); border-radius: var(--r-float); box-shadow: var(--shadow-float); }
+.step:last-of-type { margin-bottom: 0; }
 .tiles span span { display: inline; }
 .tiles span span.print-only { display: none; }
 .tiles.two { margin: 0 0 12px; }
@@ -143,8 +147,7 @@ body.story #storybar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; 
 .dots i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); }
 .dots i.on { background: #fff; }
 body.story #map-wrap { top: 66px; left: 10px; right: 10px; bottom: 10px; border-radius: var(--r-float); overflow: hidden; }
-body.story #steps { top: 78px; left: 26px; width: calc(var(--col) - 16px); }
-body.story .step { max-height: calc(100vh - 150px); }
+body.story #story { padding-top: 78px; padding-left: 26px; }
 body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
 
 /* the year reached by the built-up land on the map */
@@ -292,10 +295,13 @@ body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
   .topact > button, .obs-appmenu > button { height: 40px; min-width: 32px; }
   .topact .btn-plain { padding: 0 10px; font-size: 14px; }
   #btn-about { display: none; }
-  #story { width: auto; }
-  /* the card sits at the bottom, the map shows above it */
-  #steps, body.story #steps { top: auto; bottom: 60px; left: 10px; right: 10px; width: auto; }
-  .step, body.story .step { top: auto; bottom: 0; max-height: 46vh; padding: 16px 16px 18px; }
+  #story { width: auto; padding: 0 10px 40vh; }
+  .step { padding: 18px 16px 20px; margin-bottom: 58vh; }     /* the map must show between the cards */
+  .step:first-of-type { margin-top: 48vh; }
+  body.story #story { padding-top: 0; padding-left: 10px; }
+  body.story .step:first-of-type { margin-top: 56vh; }
+  #mode { left: 50%; bottom: 12px; }
+  #more { display: none; }
   .step h2 { font-size: 19px; }
   .big { font-size: 28px; }
   .search input { font-size: 16px; }
@@ -318,17 +324,15 @@ body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
 /* ---------- a story saved as a PDF (the browser's own print) ---------- */
 @media print {
   body, body.story { background: #fff; }
-  #topbar, #storybar, #map-wrap, #more, #yr, #busy, #veil, #loader, #scroller, .no-print, .acts, .seg, .dates, .cal-tip, #about { display: none !important; }
+  #topbar, #storybar, #map-wrap, #more, #yr, #busy, #veil, #loader, #mode, .no-print, .acts, .seg, .dates, .cal-tip, #about { display: none !important; }
   #story, body.story #story { width: auto; margin: 0; padding: 0; }
   .print-only { display: block; }
   span.print-only, .tiles span span.print-only { display: inline; }
-  #steps, body.story #steps { position: static; width: auto; }
   .print-head { padding: 0 0 12px; border-bottom: 1px solid var(--border); }
   .print-head h1 { margin: 0; font: 700 26px/1.2 var(--font-ui); }
   .print-head p { margin: 4px 0 10px; color: var(--muted); font-size: 12.5px; }
   .print-head img { display: block; width: 100%; max-height: 95mm; object-fit: cover; border: 1px solid var(--border); }
-  .step, body.story .step { position: static; opacity: 1; visibility: visible; transform: none; max-height: none; overflow: visible;
-    margin: 0 !important; padding: 14px 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; break-inside: avoid; }
+  .step, body.story .step { margin: 0 !important; padding: 14px 0; border-bottom: 1px solid var(--border); border-radius: 0; box-shadow: none; break-inside: avoid; }
   .fig { max-width: 120mm; }
   .fig .bar.off { opacity: 1; }
   a[href^="http"]::after { content: ' (' attr(href) ')'; font-size: 10px; color: var(--muted); word-break: break-all; }
