@@ -129,22 +129,15 @@ body.story #storybar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; 
 #storybar b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; padding-left: 8px; }
 #storybar b small { display: block; font: 900 10.5px/1.2 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: #9CA3AF; }
 #back { background: #fff; border-color: #fff; color: var(--ink); font-weight: 700; padding: 0 16px; }
-#explore { background: none; border-color: #6B7280; color: #fff; }
-#explore:hover { border-color: #fff; background: none; }
 .dots { display: flex; gap: 5px; width: 100%; }
 .dots i { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.22); }
 .dots i.on { background: #fff; }
 body.story #map-wrap { top: 66px; left: 10px; right: 10px; bottom: 10px; border-radius: var(--r-float); overflow: hidden; }
 body.story #story { padding-top: 78px; padding-left: 26px; }
-/* scrolling anywhere, over the map too, moves the story on; "Explore map" gives the map back */
-body.story:not(.free) #map-wrap { pointer-events: none; }
-body.story:not(.free) .maplibregl-ctrl-top-right, body.story:not(.free) #tools, body.story:not(.free) #legend { display: none; }
-body.story.free #steps, body.story.free .dots, body.story.free #more, body.story.free #yr { display: none; }
-body.story.free #story { padding-bottom: 0; }
-body.story #tools, body.story #legend { left: 12px; }
+body.story #tools, body.story #legend { left: calc(var(--col) + 38px); }
 
 /* the year reached by the built-up land on the map */
-#yr { position: fixed; right: 28px; top: 92px; z-index: 6; background: rgba(255,255,255,.94); border-radius: var(--r-float); box-shadow: var(--shadow-float); padding: 8px 16px 10px; text-align: right; }
+#yr { position: fixed; right: 76px; top: 92px; z-index: 6; background: rgba(255,255,255,.94); border-radius: var(--r-float); box-shadow: var(--shadow-float); padding: 8px 16px 10px; text-align: right; }
 #yr small { display: block; font: 900 10.5px/1.3 var(--font-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 #yr b { font: 700 34px/1.05 var(--font-ui); font-variant-numeric: tabular-nums; }
 #yr[hidden] { display: none; }
@@ -290,6 +283,7 @@ body.story #tools, body.story #legend { left: 12px; }
   #btn-about { display: none; }
   #story { width: auto; padding: 0 10px 40vh; }
   .step { padding: 18px 16px 20px; }
+  .step { margin-bottom: 58vh; }                     /* the map must show between the cards */
   .step:first-of-type { margin-top: 48vh; }
   .step h2 { font-size: 19px; }
   .big { font-size: 28px; }
@@ -298,15 +292,14 @@ body.story #tools, body.story #legend { left: 12px; }
   #legend { display: none; }
   body.story #storybar { padding: 8px 10px; }
   #storybar b { font-size: 15px; padding-left: 2px; }
-  #back, #explore { padding: 0 10px; font-size: 14px; }
+  #back { padding: 0 10px; font-size: 14px; }
   body.story #story { padding-top: 0; padding-left: 10px; }
   body.story #map-wrap { top: 58px; left: 0; right: 0; bottom: 0; border-radius: 0; }
-  body.story .step { margin-bottom: 58vh; }          /* the map must show between the cards of a story */
   body.story .step:first-of-type { margin-top: 56vh; }
-  body.story #tools { left: 8px; }
+  body.story #tools, body.story #legend { left: 8px; }
   #more { left: 0; width: 100%; bottom: 12px; }
   #busy { left: 10px; right: auto; bottom: auto; top: calc(var(--top) + 64px); }
-  #yr { right: 10px; top: 70px; padding: 6px 12px 8px; }
+  #yr { right: 62px; top: 72px; padding: 6px 12px 8px; }
   #yr b { font-size: 26px; }
   .sheet { padding: 8px; }
   .sheet-card { padding: 22px 18px; }

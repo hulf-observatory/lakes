@@ -93,28 +93,22 @@ const card = (k) => evaluate(`document.querySelector('#steps .step[data-k="${k}"
 const toCard = async (k, off = 0) => { await evaluate(`(() => { const s = document.querySelector('#steps .step[data-k="${k}"]'); scrollTo(0, s.getBoundingClientRect().top + scrollY - innerHeight * 0.35 + ${off}); })()`); await sleep(2500); };
 function expect(step, cond, detail) { if (!cond) problems.push(`${step}: ${detail}`); else console.log('ok  ', step); }
 
-// 1. the city page: floating cards, the map free
+// 1. the main page: HMDA's story, with the search box in its first card
 await viewport(1440, 900);
 await open('');
-expect('city cards', (await cards()) === 'home,search,rain,harvest', await cards());
-expect('city lake count', /4,531\s*lakes/.test(await card('home')), (await card('home')).slice(0, 120));
-expect('city rain', /\d+(\.\d)? ?mm/.test(await card('rain')), (await card('rain')).slice(0, 200));
+expect('main page cards', (await cards()) === 'c-lakes,c-elev,c-drains,c-built,c-rain,c-harvest,c-end', await cards());
+expect('main page lake count', /4,531\s*lakes/.test(await card('c-lakes')), (await card('c-lakes')).slice(0, 120));
+expect('main page rain', /\d+(\.\d)? ?mm/.test(await card('c-rain')), (await card('c-rain')).slice(0, 200));
 expect('search box in its card', await evaluate("!!document.querySelector('#search-slot #ps-input')"), 'not there');
-expect('city not a story', await evaluate("!document.body.classList.contains('story')"), 'story class set');
-await shot('1-city');
-
-// 2. the city's story
-await evaluate("document.querySelector('[data-act=city]').click()");
-await sleep(3000);
-expect('city story address', await evaluate("location.search === '?story=city'"), await evaluate('location.search'));
-expect('city story cards', (await cards()) === 'c-lakes,c-elev,c-drains,c-built,c-rain,c-harvest,c-end', await cards());
-expect('city story built-up', /of HMDA is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
+expect('main page not in the dark frame', await evaluate("!document.body.classList.contains('story')"), 'story class set');
+expect('main page built-up', /of HMDA is built-up/.test(await card('c-built')), (await card('c-built')).slice(0, 160));
+expect('map moves with drag, story with scroll', await evaluate("window.__lakesMap.cooperativeGestures.isEnabled() && getComputedStyle(document.getElementById('map-wrap')).pointerEvents !== 'none'"), 'gestures');
+await shot('1-main');
+await toCard('c-elev');
+expect('main page ground colours', await evaluate("window.__lakesMap.getPaintProperty('relief', 'color-relief-opacity') > 0"), 'relief hidden');
 await toCard('c-built', 300);
-expect('city story year badge', await evaluate("!document.getElementById('yr').hidden && +document.getElementById('yr-n').textContent > 1985"), await text('yr-n'));
-await shot('2-city-story');
-await evaluate('history.back()');
-await sleep(2000);
-expect('browser Back closes the story', await evaluate("!document.body.classList.contains('story') && location.search === ''"), await evaluate('location.search'));
+expect('main page year badge', await evaluate("!document.getElementById('yr').hidden && +document.getElementById('yr-n').textContent > 1985"), await text('yr-n'));
+await shot('2-main-built');
 
 // 3. a lake with an FTL sheet, lakes upstream and a chain to the river
 await open('?lake=ftl_2876');
@@ -130,16 +124,17 @@ expect('ground colours on', await evaluate("window.__lakesMap.getPaintProperty('
 await toCard('onland', 300);
 expect('built-up steps on', await evaluate("window.__lakesMap.getPaintProperty('built-0', 'raster-opacity') > 0 && !document.getElementById('yr').hidden"), 'built-up hidden');
 await shot('3-lake');
-await evaluate("document.getElementById('explore').click()");
-await sleep(800);
-expect('explore map', await evaluate("document.body.classList.contains('free') && getComputedStyle(document.getElementById('tools')).display !== 'none' && getComputedStyle(document.getElementById('back')).display !== 'none'"), 'map not freed');
+expect('map tools in a lake story', await evaluate("getComputedStyle(document.getElementById('tools')).display !== 'none'"), 'tools hidden');
 await evaluate("document.getElementById('btn-layers').click()");
 await sleep(300);
 expect('layers card', await evaluate("!document.getElementById('layers').hidden"), 'did not open');
-await shot('4-explore');
+await shot('4-layers');
 await evaluate("document.getElementById('back').click()");
 await sleep(2000);
-expect('back to the city', await evaluate("!document.body.classList.contains('story') && location.search === ''"), await evaluate('location.search'));
+expect('Start again', await evaluate("!document.body.classList.contains('story') && location.search === ''"), await evaluate('location.search'));
+await evaluate('history.back()');
+await sleep(2500);
+expect('browser Back reopens the lake', await evaluate("document.body.classList.contains('story') && location.search === '?lake=ftl_2876'"), await evaluate('location.search'));
 
 // 4. a lake without an FTL sheet
 await open('?lake=oc_54563_2598');
@@ -160,8 +155,8 @@ expect('about', await evaluate("!document.getElementById('about').hidden"), 'did
 // 7. phone
 await viewport(375, 812, true);
 await open('');
-expect('phone city no sideways scroll', await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'scrolls sideways');
-await shot('6-phone-city');
+expect('phone main page no sideways scroll', await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'scrolls sideways');
+await shot('6-phone-main');
 await open('?lake=ftl_2876');
 expect('phone lake', /Pedda cheruvu/.test(await text('bar-name')), await text('bar-name'));
 for (const k of ['sheet', 'onland', 'rain', 'end']) { await toCard(k); expect(`phone ${k} no sideways scroll`, await evaluate('document.documentElement.scrollWidth <= innerWidth'), 'scrolls sideways'); }

@@ -24,13 +24,16 @@ Fully static, no build step, no database. Restyled to the observatory design sys
 
 The map fills the page, cards float over it at the side and the page scrolls (`js/story.js`).
 
-- **City page** (`/lakes/`): "Read the city's story", "Search for your area", rain, rooftop harvest. The map is free.
-- **A story** (`?lake=<id>` or `?story=city`) opens as its own dark-framed view: scrolling anywhere moves it on and
-  the map follows each card; **Explore map** gives the map back, **Back to the city** (or the browser's Back) closes
-  it. A lake: the lake, its FTL sheet (where HMDA has one, with a link to HMDA's own PDF), the land that feeds it,
-  the ground (FABDEM colours), the drains, built-up on that land (added to the map five years at a time, in reds),
-  built-up inside the outline (on a satellite picture), rain and harvest, where its water goes, the end point, and
-  "Download this story as a PDF" (the browser's print, with a picture of the map). The city: the same flow for HMDA.
+- **Main page** (`/lakes/`) is HMDA's story: search and the lakes, elevation, drains, built-up growth (added to the
+  map five years at a time, in reds), rain, rooftop harvest. The map follows each card.
+- **A lake** (`?lake=<id>`) opens as its own dark-framed view with the same flow: the lake, its FTL sheet (where HMDA
+  has one, with a link to HMDA's own PDF), catchment, elevation (FABDEM colours), drains, built-up in the catchment,
+  built-up inside the lake area (on a satellite picture), rain and harvest, downstream, outlet, and "Download this
+  story as a PDF" (the browser's print, with a picture of the map). **Start again** (or the browser's Back) closes it.
+- Plain scrolling anywhere, over the map too, moves the story. The map can still be moved: drag to pan, Cmd or Ctrl +
+  scroll to zoom, two fingers on a phone (MapLibre's `cooperativeGestures`); the next card puts the view back.
+- Opening a story greys the page out under "Loading the map" until the first view's tiles are in (15 s at most).
+- Card titles and buttons use the standard terms of `observatory-work/DESIGN-SYSTEM.md` section 9a.
 - The built-up, roads, trees, ground and FTL-sheet figures come from `story.json`. Without it those cards are left
   out and everything else still works, so the app can be pushed before the data is on the server.
 - `js/panel.js` now holds only the rain and harvest sections.
@@ -42,8 +45,8 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   (catchments, streams, paths, lakes). `js/rain.js` adds up `rain.json` with the Thiessen weights.
 - **Anywhere else:** `js/grid.js` finds the nearest cell of the precomputed grid, which names the lake (or river)
   downhill.
-- `?lake=ftl_2876` opens a lake's story, `?story=city` the city's, `?pt=lng,lat` a spot (its lake's story, or a card
-  on the city page); `#map=zoom/lat/lng` keeps the view on the city page.
+- `?lake=ftl_2876` opens a lake's story, `?pt=lng,lat` a spot (its lake's story, or a card at the top of the main
+  page). The old `?story=city` address opens the main page.
 
 `js/place-search.js` is a fourth copy of the shared place search (maps viewer, City Timeline, Accessibility Atlas);
 keep it identical to the others.

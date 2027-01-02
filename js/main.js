@@ -1,5 +1,5 @@
 // Lake Atlas: loads the data, builds the map, and wires clicks, the cards (js/story.js), the controls and the address.
-import { DATA_URL, HMDA_EXTENT } from '../config.js';
+import { DATA_URL } from '../config.js';
 import { createMap, highlight, clearHighlight, setPoint, setHover, baseChoices, setBase, setVisible, set3D, get3D, setExaggeration } from './map.js';
 import { initNetwork, walk, lake, isHmdaLake, lakeCount, lakeName, hmdaLakes } from './network.js';
 import { initRain, lakeRain, hmdaRain, rainAsOf } from './rain.js';
@@ -32,32 +32,30 @@ async function main() {
   ctx = { roof, totals, lakeCount: lakeCount(), rivers: Object.entries(rc).sort((a, b) => b[1] - a[1]), asOf: rainAsOf(), hmdaSeries: hmdaRain };
 
   loader('Drawing the map', 45);
-  const sharedView = location.hash.includes('map=');      // a shared link with its own map position: keep it
   map = await createMap('map', boundary, overlays);
   loader('Almost there', 85);
   await initGrid().catch((e) => console.warn('grid:', e.message));
 
-  story = createStory({ map, S: figures, ctx, hooks: { back: () => overview({ fit: true, push: true }), openLake: (id) => openLake(id), openCity: () => openCity(),
+  story = createStory({ map, S: figures, ctx, hooks: { back: () => home({ push: true }), openLake: (id) => openLake(id),
     locate, allStreams: () => $('chk-streams').checked } });
   wireMap();
   wireControls(overlays);
   wireBar();
   wireSearch();
 
-  route(!sharedView);
-  addEventListener('popstate', () => route(true));
+  route();
+  addEventListener('popstate', route);
 
   $('loader').classList.add('done');
 }
 
-// ---------------- states: the city page, the city's story, a lake's story, a spot ----------------
-function route(fit) {
+// ---------------- states: the main page (HMDA's story), a lake's story, a spot ----------------
+function route() {
   const q = new URLSearchParams(location.search);
   const id = q.get('lake'), pt = (q.get('pt') || '').split(',').map(Number);
   if (id && lake(id)) openLake(id, { push: false });
-  else if (q.get('story') === 'city') openCity(false);
   else if (pt.length === 2 && pt.every(Number.isFinite)) openSpot({ lng: pt[0], lat: pt[1] }, false);
-  else overview({ fit });
+  else home();
 }
 
 function locate() {
@@ -72,20 +70,12 @@ function locate() {
   }, () => say('Could not find your location. Type your area in the box above instead.'), { timeout: 10000 });
 }
 
-function overview({ fit, push, spot } = {}) {
-  clearHighlight(map);
+function home({ push, spot } = {}) {
+  clearHighlight(map); clearPlaceMarker();
   if (!spot) setPoint(map, null);
   $('legend').classList.remove('has-sel');
-  story.landing(spot);
+  story.city(spot);
   if (!spot) setAddress({}, push);
-  if (fit) map.fitBounds([[HMDA_EXTENT[0], HMDA_EXTENT[1]], [HMDA_EXTENT[2], HMDA_EXTENT[3]]], { padding: story.landingPad(), duration: push ? 1600 : 0 });
-}
-
-function openCity(push = true) {
-  clearHighlight(map); setPoint(map, null); clearPlaceMarker();
-  $('legend').classList.remove('has-sel');
-  story.city();
-  setAddress({ story: 'city' }, push);
 }
 
 function openLake(id, { spot, push = true } = {}) {
@@ -107,17 +97,16 @@ async function openSpot(spot, push = true) {
     : cell.river ? { eyebrow: 'Rain falling here flows to', title: `the ${cell.river}`,
       text: `It reaches the <b>${cell.river}</b>${cell.toRiver ? ` after ${cell.toRiver >= 1000 ? `${(cell.toRiver / 1000).toFixed(1)} km` : `${Math.round(cell.toRiver)} m`}` : ''} without passing through a lake.` }
       : { eyebrow: 'Rain falling here flows to', title: 'no lake or river found', text: 'No lake or river was found downhill of this spot.' };
-  overview({ spot: card });
+  home({ spot: card });
   setAddress({ pt: spot }, push);
 }
 
 // the address follows what is open, so it can be shared and the browser's Back button closes a story
-function setAddress({ lake: id, pt, story: st }, push) {
+function setAddress({ lake: id, pt }, push) {
   const u = new URL(location.href);
   for (const k of ['lake', 'pt', 'story']) u.searchParams.delete(k);
   if (id) u.searchParams.set('lake', id);
   if (pt) u.searchParams.set('pt', `${pt.lng.toFixed(5)},${pt.lat.toFixed(5)}`);
-  if (st) u.searchParams.set('story', st);
   if (push && u.search !== location.search) history.pushState(null, '', u); else history.replaceState(null, '', u);
 }
 
@@ -135,7 +124,7 @@ function wireMap() {
     closeMenus();
     const f = hitLake(e);
     if (f) openLake(f.properties.lake_id);
-    else openSpot({ lng: e.lngLat.lng, lat: e.lngLat.lat });
+    else if (!story.isLake()) openSpot({ lng: e.lngLat.lng, lat: e.lngLat.lat });   // inside a lake's story only a lake opens
   });
   map.on('mousemove', (e) => {
     const f = hitLake(e);
@@ -183,7 +172,7 @@ function wireBar() {
   ab.addEventListener('click', (e) => { e.stopPropagation(); closeMenus(); setAbout(about.hidden); });
   $('about-close').addEventListener('click', () => setAbout(false));
   about.addEventListener('click', (e) => { if (e.target === about) setAbout(false); });
-  const reset = () => { closeMenus(); overview({ fit: true, push: true }); };
+  const reset = () => { closeMenus(); home({ push: true }); };
   $('btn-reset').addEventListener('click', reset);
   $('brand-home').addEventListener('click', reset);
 

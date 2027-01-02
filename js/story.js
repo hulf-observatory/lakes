@@ -1,14 +1,13 @@
-// The cards and the stories. Three views share one way of working: the map fills the page, cards float over it at the
-// side and the page scrolls.
-//   landing   the city page: read the city's story, search for your area, rain, rooftop harvest. The map is free.
-//   city      HMDA's story: the lakes, the ground, the drains, built-up growth, rain, harvest.
-//   lake      one lake's story: the lake, its FTL sheet, the land that feeds it, the ground, the drains, what is built
-//             there, inside the outline, rain, where its water goes, the end point, download.
-// A story opens as its own dark-framed view: scrolling anywhere (over the map too) moves it on and the map follows each
-// card; "Explore map" gives the map back, "Start again" closes it. Titles are the standard plain names
-// (observatory-work/DESIGN-SYSTEM.md section 9a). The figures for the built-up, roads, trees,
-// ground and FTL-sheet cards come from story.json (observatory-work/lakes/pipeline/story_stats.py); without that file
-// those cards are left out and the rest still works.
+// The cards and the stories. The map fills the page, cards float over it at the side and the page scrolls; the map
+// follows each card.
+//   city      the main page, HMDA's story: search and the lakes, elevation, drains, built-up growth, rain, harvest.
+//   lake      one lake's story, in its own dark-framed view: the lake, its FTL sheet, catchment, elevation, drains,
+//             built-up, lake area, rain, downstream, outlet, download. "Start again" goes back to the main page.
+// Plain scrolling anywhere (over the map too) moves the story on. The map can still be moved: drag to pan, Cmd or Ctrl
+// + scroll to zoom, two fingers on a phone (MapLibre's cooperative gestures); the next card puts the view back.
+// Titles are the standard plain names (observatory-work/DESIGN-SYSTEM.md section 9a). The figures for the built-up,
+// roads, trees, elevation and FTL-sheet cards come from story.json (observatory-work/lakes/pipeline/story_stats.py);
+// without that file those cards are left out and the rest still works.
 import { HMDA_EXTENT, WEATHER_RAIN_URL } from '../config.js';
 import { setBase, chosenBase, addStoryLayers, setReliefRange, showRelief, showBuilt, lakeLook, BUILT_STEPS, BUILT_REDS } from './map.js';
 import { lakeName } from './network.js';
@@ -55,32 +54,19 @@ function chart(add, title) {
 }
 
 export function createStory({ map, S, ctx, hooks }) {
-  let kind = 'landing', steps = [], cur = -1, n = null, F = null, first = true, shownStep = -2, builtOpacity = 0.92;
-  const free = () => document.body.classList.contains('free');
-  const inStory = () => kind !== 'landing';
+  let kind = 'city', steps = [], cur = -1, n = null, F = null, first = true, shownStep = -2, builtOpacity = 0.92;
   const weatherLink = `<div class="acts"><a class="btn" href="${WEATHER_RAIN_URL}" target="_blank" rel="noopener">See more rain patterns ↗</a></div>`;
   const rainNote = `<p class="note">Rain from TGDPS automatic weather stations, counted per rain day from 08:30 to 08:30 IST${ctx.asOf ? `; newest reading ${esc(fmtTime(ctx.asOf))}` : ''}.</p>`;
 
   // ---------------- the cards ----------------
-  function landingSteps(spot) {
-    const out = [];
-    if (spot) out.push({ key: 'spot', html: `<p class="eyebrow">${esc(spot.eyebrow)}</p><h2>${esc(spot.title)}</h2><p>${spot.text}</p>` });
-    out.push({ key: 'home', html: `<p class="eyebrow">HMDA</p>${big(n0(ctx.lakeCount), 'lakes')}
-      <p class="cap">Lakes, elevation, drains and built-up, 1985 to 2026</p>
-      <div class="acts"><button type="button" class="btn ink" data-act="city">Open</button></div>` });
-    out.push({ key: 'search', html: `<p class="eyebrow">Search</p>
-      <div id="search-slot"></div>
-      <p style="margin-top:14px">Then <b>tap a lake</b> on the map to read its story: the land that feeds it, what is built there, and where its water goes.</p>
-      <div class="acts"><button type="button" class="btn" data-act="locate">Use my location</button></div>
-      <p class="note" id="loc-msg" hidden></p>` });
-    out.push({ key: 'rain', html: `<div id="s-rain"></div>${weatherLink}${rainNote}` });
-    out.push({ key: 'harvest', html: '<div id="s-harvest"></div>' });
-    return out;
-  }
-
-  function citySteps() {
+  function citySteps(spot) {
     const C = S?.city, out = [], rv = ctx.rivers;
-    out.push({ key: 'c-lakes', html: `<p class="eyebrow">Lakes</p>${big(n0(ctx.lakeCount), 'lakes in HMDA')}
+    if (spot) out.push({ key: 'c-spot', html: `<p class="eyebrow">${esc(spot.eyebrow)}</p><h2>${esc(spot.title)}</h2><p>${spot.text}</p>` });
+    out.push({ key: 'c-lakes', html: `<p class="eyebrow">Search</p><div id="search-slot"></div>
+      <div class="acts"><button type="button" class="btn" data-act="locate">Use my location</button></div>
+      <p class="note" id="loc-msg" hidden></p>
+      <p class="note">Search, or tap a lake on the map, to open that lake.</p>
+      <hr><p class="eyebrow">Lakes</p>${big(n0(ctx.lakeCount), 'lakes in HMDA')}
       ${C ? `<p class="cap">HMDA covers ${area(C.area)}</p>` : ''}
       ${C ? `<ul class="rows">${row('With an FTL boundary from HMDA', n0(C.ftl))}
         ${C.la ? row('Lake area, all lakes together', `${area(C.la)} · ${pct(C.la, C.area)} of HMDA`) : ''}
@@ -92,7 +78,7 @@ export function createStory({ map, S, ctx, hooks }) {
     if (rv.length) out.push({ key: 'c-drains', html: `<p class="eyebrow">Drains</p>${big(n0(rv[0][1]), `lakes drain to the ${rv[0][0]}`)}
       <p class="cap">The paths of the rain join lake to lake and end in a river</p>
       <ul class="rows">${rv.slice(0, 5).map(([r, k]) => row(r, `${n0(k)} lakes`)).join('')}</ul>
-      <p class="note">${FLOW_NOTE} Zoom in with Explore map to see the finer paths.</p>` });
+      <p class="note">${FLOW_NOTE} Zoom in to see the finer paths.</p>` });
     if (C) { const tot = sum(C.b);
       out.push({ key: 'c-built', html: `<p class="eyebrow">Built-up</p>${big(pct(tot, C.area), 'of HMDA is built-up')}
         <p class="cap">${area(tot)} of the ${area(C.area)}, by July 2026</p>
@@ -103,7 +89,7 @@ export function createStory({ map, S, ctx, hooks }) {
     out.push({ key: 'c-rain', html: `<div id="s-rain"></div>${weatherLink}${rainNote}` });
     out.push({ key: 'c-harvest', html: '<div id="s-harvest"></div>' });
     out.push({ key: 'c-end', html: `<p class="eyebrow">Search</p>
-      <div class="acts"><button type="button" class="btn ink" data-act="back">Search a place</button></div>` });
+      <div class="acts"><button type="button" class="btn ink" data-act="top">Search a place</button></div>` });
     return out;
   }
 
@@ -187,14 +173,13 @@ export function createStory({ map, S, ctx, hooks }) {
   }
 
   // ---------------- the map follows the story ----------------
-  const pad = () => (free() ? { top: 80, bottom: 50, left: 40, right: 40 }
-    : phone() ? { top: inStory() ? 90 : 60, bottom: Math.round(innerHeight * 0.42), left: 24, right: 24 } : { top: 50, bottom: 50, left: 500, right: 50 });
+  const pad = () => (phone() ? { top: 90, bottom: Math.round(innerHeight * 0.42), left: 24, right: 24 } : { top: 50, bottom: 50, left: 500, right: 50 });
   const fit = (bb, maxZoom = 16, dur = 1600) => { if (bb) map.fitBounds([[bb[0], bb[1]], [bb[2], bb[3]]], { padding: pad(), maxZoom, duration: first ? 0 : dur }); };
   const lakeBox = () => F?.bb || n.bbox, catchBox = () => n.bbox || F?.bb;
   const wayDown = () => { const c = F?.c, b = catchBox(); const pts = [c || [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], ...(n.outlet ? [[n.outlet.lon, n.outlet.lat]] : [])];
     return [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))]; };
   function view(k) {
-    if (k.startsWith('c-')) return fit(HMDA_EXTENT);
+    if (k.startsWith('c-') || !n) return fit(HMDA_EXTENT);
     if (k === 'lake' || k === 'sheet' || k === 'inside') return fit(lakeBox());
     if (k === 'goes') return fit(wayDown(), 14);
     if (k === 'river' && n.outlet) return map.flyTo({ center: [n.outlet.lon, n.outlet.lat], zoom: 14, padding: pad(), duration: first ? 0 : 1600 });
@@ -203,13 +188,13 @@ export function createStory({ map, S, ctx, hooks }) {
   const BUILT_ON = ['onland', 'inside', 'c-built'];
   function paintStep(i) {                       // built-up land on the map up to five-year step i (-1: none)
     if (i === shownStep) return; shownStep = i;
-    showBuilt(map, i, inStory(), builtOpacity);
+    showBuilt(map, i, true, builtOpacity);
     if (i >= 0) $('yr-n').textContent = BUILT_STEPS[i];
     document.querySelectorAll('.fig .bar').forEach((g) => g.classList.toggle('off', +g.dataset.i > i && i >= 0));
   }
-  function look(k) {                            // what the map shows for one card; 'free' = Explore map, 'off' = no story
-    const story = k !== 'off' && k !== 'free';
-    setBase(map, story ? (k === 'inside' ? 'satellite' : 'light') : chosenBase(), false);
+  function look(k) {                            // what the map shows for one card
+    // the satellite picture for the lake-area card; otherwise the base map the person chose under Layers
+    setBase(map, k === 'inside' ? 'satellite' : chosenBase(), false);
     lakeLook(map, {
       lakeFill: k === 'inside' ? 0.12 : 0.9,
       catchFill: k === 'land' || k === 'end' ? 0.3 : k === 'elev' || k === 'drains' ? 0 : 0.1,
@@ -226,16 +211,15 @@ export function createStory({ map, S, ctx, hooks }) {
   function go(i) {
     if (i === cur) return; cur = i;
     document.querySelectorAll('#dots i').forEach((el, k) => el.classList.toggle('on', k <= i));
-    if (!inStory()) return;                     // on the city page the map is the person's to move
     look(steps[i].key); view(steps[i].key);
   }
   function onScroll() {
-    if (free() || !steps.length) return;
+    if (!steps.length) return;
     const line = innerHeight * (phone() ? 0.8 : 0.4), els = document.querySelectorAll('#steps .step');
     let i = 0;
     els.forEach((el, k) => { if (el.getBoundingClientRect().top < line) i = k; });
     go(i);
-    if (inStory() && BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this card
+    if (BUILT_ON.includes(steps[i].key)) {       // the year follows the scroll through this card
       const r = els[i].getBoundingClientRect();
       const pr = Math.min(1, Math.max(0, (line - r.top) / (r.height * 0.75)));
       paintStep(Math.round(pr * (BUILT_STEPS.length - 1)));
@@ -247,45 +231,41 @@ export function createStory({ map, S, ctx, hooks }) {
   function draw(k, list, { eyebrow, title } = {}) {
     $('search-home').append($('search-box'));                 // the search box outlives the cards
     kind = k; steps = list; cur = -1; shownStep = -2;
-    document.body.classList.remove('free');
-    document.body.classList.toggle('story', inStory());
-    $('explore').textContent = 'Explore map';
+    document.body.classList.toggle('story', kind === 'lake');
     $('steps').innerHTML = steps.map((s, i) => `<section class="step" data-i="${i}" data-k="${s.key}">${s.html}</section>`).join('');
     $('dots').innerHTML = steps.map(() => '<i></i>').join('');
-    $('bar-name').innerHTML = inStory() ? `<small>${esc(eyebrow)}</small>${esc(title)}` : '';
+    $('bar-name').innerHTML = kind === 'lake' ? `<small>${esc(eyebrow)}</small>${esc(title)}` : '';
     $('pr-title').textContent = title || '';
     $('search-slot')?.append($('search-box'));
     map.resize();
-    if (inStory()) { addStoryLayers(map); showBuilt(map, -1, true); } else look('off');
+    addStoryLayers(map); showBuilt(map, -1, true);
     scrollTo(0, 0);
     onScroll();
     first = false;
-    if (inStory()) veil();
+    veil();
   }
   // a story waits for its map: everything is greyed out under a "Loading the map" note until the pieces for the
   // first view are in (the hidden story layers too), or 15 seconds have passed
+  // (the map's own "idle" signal is not used: a lake's moving flow line keeps the map busy for ever)
   let veilTimer = null;
   function veil() {
-    const v = $('veil'), off = () => { clearTimeout(veilTimer); v.hidden = true; map.off('idle', off); };
-    clearTimeout(veilTimer); map.off('idle', off);
+    const v = $('veil'), t0 = Date.now(); let ok = 0;
+    clearInterval(veilTimer);
     v.hidden = false;
-    veilTimer = setTimeout(off, 15000);
-    setTimeout(() => { if (map.loaded() && !map.isMoving() && map.areTilesLoaded()) off(); else map.on('idle', off); }, 400);
+    veilTimer = setInterval(() => {
+      ok = !map.isMoving() && map.areTilesLoaded() ? ok + 1 : 0;
+      if ((ok >= 3 && Date.now() - t0 > 1000) || Date.now() - t0 > 15000) { clearInterval(veilTimer); v.hidden = true; }
+    }, 250);
   }
   function rain(series, roofM2, buildings, scope) {
     const h = $('s-harvest');
     rainSection($('s-rain'), series, h && roofM2 ? harvestSection(h, roofM2, buildings, scope) : () => {}, scope === 'lake' ? 'lake' : 'area');
   }
 
-  function landing(spot) {
-    n = null; F = null;
-    draw('landing', landingSteps(spot));
-    rain(ctx.hmdaSeries(), ctx.totals?.roof_m2, ctx.totals?.buildings, 'hmda');
-  }
-  function city() {
+  function city(spot) {
     n = null; F = null;
     if (S?.city?.e) { addStoryLayers(map); setReliefRange(map, S.city.q || S.city.e); }
-    draw('city', citySteps(), { eyebrow: 'HMDA', title: 'Hyderabad\u2019s lakes' });
+    draw('city', citySteps(spot), { title: 'Hyderabad\u2019s lakes' });
     rain(ctx.hmdaSeries(), ctx.totals?.roof_m2, ctx.totals?.buildings, 'hmda');
   }
   function lake(net, series, spot) {
@@ -316,13 +296,8 @@ export function createStory({ map, S, ctx, hooks }) {
   // ---------------- wiring ----------------
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', onScroll);
-  map.once('load', () => { if (inStory() && !free()) { first = true; const i = Math.max(cur, 0); cur = -1; go(i); first = false; } });
+  map.once('load', () => { if (steps.length) { first = true; const i = Math.max(cur, 0); cur = -1; go(i); first = false; } });
   $('back').addEventListener('click', () => hooks.back());
-  $('explore').addEventListener('click', () => {
-    const on = document.body.classList.toggle('free');
-    $('explore').textContent = on ? 'Back to the story' : 'Explore map';
-    if (on) { look('free'); $('yr').hidden = true; } else { const i = Math.max(cur, 0); cur = -1; go(i); onScroll(); }
-  });
   $('more-btn').addEventListener('click', () => {
     const el = document.querySelectorAll('#steps .step')[Math.min(cur + 1, steps.length - 1)];
     if (el) scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight * (phone() ? 0.5 : 0.25), behavior: 'smooth' });
@@ -331,7 +306,8 @@ export function createStory({ map, S, ctx, hooks }) {
     const t = e.target.closest('[data-act], [data-lake]'); if (!t) return;
     if (t.dataset.lake) return hooks.openLake(t.dataset.lake);
     const a = t.dataset.act;
-    if (a === 'pdf') pdf(); else if (a === 'back') hooks.back(); else if (a === 'city') hooks.openCity(); else if (a === 'locate') hooks.locate();
+    if (a === 'pdf') pdf(); else if (a === 'back') hooks.back(); else if (a === 'locate') hooks.locate();
+    else if (a === 'top') { scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('ps-input')?.focus({ preventScroll: true }), 600); }
   });
   // say so while pieces of the map are still loading (after a short wait, so quick loads show nothing)
   { const busy = $('busy'); let tm = null;
@@ -340,5 +316,5 @@ export function createStory({ map, S, ctx, hooks }) {
     map.on('dataloading', check); map.on('sourcedata', check);
     map.on('idle', () => { clearTimeout(tm); tm = null; busy.hidden = true; }); }
 
-  return { landing, city, lake, isStory: inStory, isFree: free, landingPad: pad };
+  return { city, lake, isLake: () => kind === 'lake' };
 }
