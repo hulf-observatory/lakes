@@ -80,6 +80,11 @@ body.mapmode #steps, body.mapmode #more { display: none; }
 .btn { display: inline-flex; align-items: center; height: var(--ctl-h); padding: 0 14px; border: 1px solid var(--border-2); border-radius: var(--r-ctl); background: var(--surface);
   cursor: pointer; font-size: 15px; white-space: nowrap; text-decoration: none; color: var(--ink); }
 .btn:hover { background: var(--surface-2); }
+.arw { flex: none; width: .8em; height: .8em; margin-left: 6px; vertical-align: -.02em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s ease; }
+.btn:hover .arw { transform: translate(2px, -2px); }
+.arw.back { margin: 0 7px 0 0; }
+.btn:hover .arw.back { transform: translateX(-2px); }
+@media (prefers-reduced-motion: reduce) { .arw { transition: none; } .btn:hover .arw, .btn:hover .arw.back { transform: none; } }
 .btn.ink { background: var(--ink); border-color: var(--ink); color: #fff; font-weight: 700; }
 .btn.ink:hover { background: #000; }
 .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }

@@ -39,6 +39,8 @@ const BUILT_NOTE = 'Built-up is read from satellite images: in 30 m squares up t
 const GROUND_NOTE = 'Ground height from FABDEM (University of Bristol), a 30 m model with buildings and trees taken out.';
 const EDGE_NOTE = 'Counted from satellite data in 10 m squares (30 m before 2016), so a square on the edge can be counted by mistake. This is not a survey of buildings.';
 // the request form opens with these layers ticked (ids from the data site's layers.json; the form takes 5 at most)
+// the house arrow (site/src/components/ui/Arrow.jsx): drawn, never the typed character, which each font draws differently
+const ARROW = '<svg class="arw" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9 L9 3 M4.5 3 H9 V7.5"/></svg>';
 // the lake factsheet (the story on one PDF page) is asked for in the same form; the emailed link opens the lake with #pdf=<the link's token>, and
 // only then does the story carry the Download button (for that lake only). The address loses the token at once, so it is
 // not shared on. With the token the page asks our server whose link it is, for the small line at the foot of the PDF.
@@ -79,7 +81,7 @@ export function createStory({ map, S, ctx, hooks }) {
   const EX_LAKES = Object.keys(L).filter((id) => L[id].la >= 1 && !L[id].li && L[id].bb && sum(L[id].l) / L[id].la >= 0.5);
   const EX_CATCH = Object.keys(L).filter((id) => L[id].ca >= 20 && !L[id].o && ctx.catchBox(id) && sum(L[id].b) / L[id].ca >= 0.6);
   const ex = { lake: null, catch: null };
-  const weatherLink = `<div class="acts"><a class="btn" href="${WEATHER_RAIN_URL}" target="_blank" rel="noopener">See more rain patterns ↗</a></div>`;
+  const weatherLink = `<div class="acts"><a class="btn" href="${WEATHER_RAIN_URL}" target="_blank" rel="noopener">See more rain patterns${ARROW}</a></div>`;
   const rainNote = `<p class="note">Rain from TGDPS automatic weather stations, counted per rain day from 08:30 to 08:30 IST${ctx.asOf ? `; newest reading ${esc(fmtTime(ctx.asOf))}` : ''}.</p>`;
 
   // ---------------- the cards ----------------
@@ -152,7 +154,7 @@ export function createStory({ map, S, ctx, hooks }) {
     const roof = ctx.roof.lake_catchment?.[id] || {}, part = partNote();
     const next = n.chain[0];
     const where = f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '';
-    const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF) ↗</a>` : '';
+    const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF)${ARROW}</a>` : '';
 
     if (PDF_FOR === id) out.push({ key: 'pdf', noPrint: true, html: `<p class="eyebrow">Your lake factsheet</p><h2>${name}</h2>
       <p>The page is made on your device, with the latest rain. It can take up to 20 seconds. Your email address is printed in small letters at the bottom.</p>
@@ -238,10 +240,10 @@ export function createStory({ map, S, ctx, hooks }) {
 
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
       <div class="acts">${PDF_FOR === id ? '<button type="button" class="btn ink" data-act="pdf">Download the PDF</button>'
-        : `<a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF) ↗</a>`}${sheetBtn}
+        : `<a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF)${ARROW}</a>`}${sheetBtn}
         <button type="button" class="btn" data-act="back">Start again</button></div>
       <div class="no-print getdata"><p class="eyebrow">Get the data</p>
-        <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers ↗</a></div>
+        <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers${ARROW}</a></div>
         <p class="note">Lakes and tanks, natural drainage, catchments and elevation, for the whole Hyderabad area and not cut to this lake. The form opens with these chosen, you can change them there, and the links come by email. The lake outlines traced from HMDA's sheets are not offered yet.</p></div>
       <p class="note"><b>Sources.</b> ${isFtl ? '<span class="no-print">Lake outline and bund: HMDA FTL sheet.</span><span class="print-only">Lake extent: HMDA.</span>' : src === 'oc' ? 'Lake outline: Government of Telangana water bodies list (OpenCity).' : 'Lake outline: the earlier Lake Atlas.'}${nameSource(id) === 'osm' ? ' Name: OpenStreetMap.' : ''} Catchment and flow path: Google GEM-15 elevation, worked out by Hyderabad Urban Observatory. Ground height: FABDEM, University of Bristol. Built-up: World Settlement Footprint (DLR, MindEarth). Buildings: Overture Maps. Roads: © OpenStreetMap contributors. Trees: Meta and WRI canopy height map. Rain: TGDPS, Government of Telangana.</p>
       <p class="note print-only"><b>Disclaimer.</b> ${DISCLAIMER}</p>` });
