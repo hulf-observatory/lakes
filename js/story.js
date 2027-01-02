@@ -148,7 +148,6 @@ export function createStory({ map, S, ctx, hooks }) {
     const roof = ctx.roof.lake_catchment?.[id] || {}, part = partNote();
     const next = n.chain[0];
     const where = f ? [f.v && `${f.v} village`, f.m && `${f.m} mandal`, f.d && `${f.d} district`].filter(Boolean).join(', ') : '';
-    const sheetBtn = f?.pdf ? `<a class="btn" href="${esc(f.pdf)}" target="_blank" rel="noopener">Open the HMDA sheet (PDF)${ARROW}</a>` : '';
 
     out.push({ key: 'lake', html: `<p class="eyebrow">${spot ? 'Rain falling here flows into' : 'Lake'}</p><h2>${name}</h2>
       ${part ? `<p class="part">${part}</p>` : ''}
@@ -169,7 +168,6 @@ export function createStory({ map, S, ctx, hooks }) {
         ${row('Area printed on the sheet', f.ash ? `${f.ash.toFixed(1)} acres` : '')}${row('Area of the outline on this map', f.a ? `${f.a.toFixed(1)} acres` : '')}
         ${row('Bund length printed on the sheet', f.bs ? `${n0(f.bs)} m` : '')}
         ${row('Preliminary notification', dmy(f.pn) || 'None listed')}${row('Final notification', dmy(f.fn) || 'None listed')}</ul>
-      ${sheetBtn ? `<div class="acts">${sheetBtn}</div>` : ''}
       ${lv && !lvNear && ground != null ? `<p class="note">The level printed on the sheet is far from the ground height here (${Math.round(ground)} m above sea level), so it may be measured from the sheet's own mark and not from sea level.</p>` : ''}
       <p class="note">Sheet and notification dates from lakes.hmda.gov.in, read on 27 December 2026. The outline was traced from the sheet by us and was not checked by a person for every lake. For any official use, see the HMDA sheet.</p>` });
 
@@ -228,7 +226,7 @@ export function createStory({ map, S, ctx, hooks }) {
       <ul class="key"><li><i class="dot"></i>River confluence</li></ul>` });
 
     out.push({ key: 'end', html: `<p class="eyebrow">Download</p>
-      <div class="acts"><a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF)${ARROW}</a>${sheetBtn}
+      <div class="acts"><a class="btn ink" href="${PDF_FORM}${encodeURIComponent(id)}" target="_blank" rel="noopener">Get the lake factsheet (PDF)${ARROW}</a>
         <button type="button" class="btn" data-act="back">Start again</button></div>
       <div class="no-print getdata"><p class="eyebrow">Get the data</p>
         <div class="acts"><a class="btn" href="${DATA_FORM}" target="_blank" rel="noopener">Ask for the map layers${ARROW}</a></div>

@@ -146,10 +146,10 @@ export async function drawPage(d, colours = []) {
   // foot, built up from the bottom edge
   g.font = font(400, 7);
   const fw = R - L, lh = 7 * PT * 1.4;
-  const src = wrap(g, `Sources. ${d.sources}`, fw), dis = wrap(g, `Disclaimer. ${d.disclaimer}`, fw);
+  const src = wrap(g, `${d.sheetUrl ? 'Other sources.' : 'Sources.'} ${d.sources}`, fw), dis = wrap(g, `Disclaimer. ${d.disclaimer}`, fw);
   const whom = d.forWhom ? wrap(g, `Made on ${d.made}, ${d.time}, for ${d.forWhom}`, fw) : [];
-  const linkLines = 1 + (d.sheetUrl ? 1 : 0) + whom.length;
-  let fy = H - 11 - (src.length + dis.length + linkLines) * lh - 2;
+  const sheetH = d.sheetUrl ? 8.5 * PT * 1.4 + 1.6 : 0;                 // the lake's own sheet leads the sources, larger and bold
+  let fy = H - 11 - (src.length + dis.length + 1 + whom.length) * lh - 2 - sheetH;
   const footTop = fy - 4;
   rule(g, L, R, fy - 2);
   const lines = (list, boldWord) => list.forEach((ln, i) => {
@@ -158,12 +158,15 @@ export async function drawPage(d, colours = []) {
       g.font = font(400, 7); g.fillStyle = MUTED; g.fillText(ln.slice(boldWord.length + 1), L + bw, fy - 0.5); }
     else g.fillText(ln, L, fy - 0.5);
   });
-  lines(src, 'Sources.'); fy += 1; lines(dis, 'Disclaimer.'); fy += 1;
-  const link = (label, text, url) => { fy += lh; g.font = font(400, 7); g.fillStyle = MUTED; g.textAlign = 'left'; g.fillText(label, L, fy - 0.5);
-    const lw = g.measureText(label).width; g.fillStyle = '#123F70'; g.fillText(text, L + lw, fy - 0.5);
-    links.push({ url, x: L + lw, y: fy - lh, w: g.measureText(text).width, h: lh }); };
+  const link = (label, text, url, pt = 7, w = 400) => { const h = pt * PT * 1.4; fy += h; g.font = font(w, pt); g.fillStyle = w > 400 ? INK : MUTED; g.textAlign = 'left'; g.fillText(label, L, fy - 0.5);
+    const lw = g.measureText(label).width; g.fillStyle = '#123F70';
+    if (g.measureText(text).width > fw - lw) { while (g.measureText(`${text}…`).width > fw - lw) text = text.slice(0, -1); text += '…'; }   // the link keeps the whole address
+    g.fillText(text, L + lw, fy - 0.5);
+    links.push({ url, x: L + lw, y: fy - h, w: g.measureText(text).width, h }); };
+  if (d.sheetUrl) { link('Source, HMDA\u2019s sheet for this lake: ', d.sheetUrl.replace(/^https?:\/\//, '').slice(0, 110), d.sheetUrl, 8.5, 700); fy += 1.6; }
+  lines(src, d.sheetUrl ? 'Other sources.' : 'Sources.');
+  fy += 1; lines(dis, 'Disclaimer.'); fy += 1;
   link('This lake in the Lake Atlas: ', d.url.replace(/^https?:\/\//, ''), d.url);
-  if (d.sheetUrl) link('HMDA\u2019s sheet for this lake: ', d.sheetUrl.replace(/^https?:\/\//, '').slice(0, 110), d.sheetUrl);
   for (const ln of whom) { fy += lh; g.font = font(400, 7); g.fillStyle = MUTED; g.textAlign = 'left'; g.fillText(ln, L, fy - 0.5, fw); }
   return end - 4.2 - footTop;                                       // more than 0: the columns ran into the foot
   };

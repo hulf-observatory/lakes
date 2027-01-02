@@ -124,7 +124,7 @@ await shot('2b-example-lake');
 await open('?lake=ftl_2876');
 expect('lake title', /Pedda cheruvu/.test(await text('bar-name')), await text('bar-name'));
 expect('lake cards', (await cards()) === 'lake,sheet,land,elev,drains,onland,trees,inside,rain,goes,river,end', await cards());
-expect('lake sheet', /561\.85/.test(await card('sheet')) && /Open the HMDA sheet/.test(await card('sheet')), (await card('sheet')).slice(0, 200));
+expect('lake sheet', /561\.85/.test(await card('sheet')) && await evaluate("!document.querySelector('#steps a[href*=\"hmda.gov.in\"]')"), (await card('sheet')).slice(0, 200));
 expect('lake upstream', /14\s*upstream lakes drain into it/.test(await card('drains')), (await card('drains')).slice(0, 120));
 expect('lake built-up', /31%\s*of the catchment is built-up/.test(await card('onland')), (await card('onland')).slice(0, 120));
 expect('lake river', /to the Manjra/.test(await card('river')), (await card('river')).slice(0, 120));

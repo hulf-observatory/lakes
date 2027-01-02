@@ -35,8 +35,8 @@ The map fills the page, cards float over it at the side and the page scrolls (`j
   works (elevation, drains) · built-up inside a lake (an example picked at random from lakes whose lake area is half
   or more built-up, "Another lake" picks again) · built-up inside all lake areas · built-up in a catchment (a random
   example, 60% or more built-up, seen at a tilt) · built-up in all catchments, by year.
-- **A lake** (`?lake=<id>`) opens as its own dark-framed view: the lake, its FTL sheet (with a link to HMDA's own
-  PDF), catchment, elevation, drains, built-up in the catchment, trees (their own card, the map shows only the
+- **A lake** (`?lake=<id>`) opens as its own dark-framed view: the lake, its FTL sheet (the link to HMDA's own
+  PDF leads the factsheet's sources, in bold, and is not on the cards), catchment, elevation, drains, built-up in the catchment, trees (their own card, the map shows only the
   trees layer `trees.pmtiles`), lake area, rain and harvest, downstream, outlet, download. Built-up cards lead with
   the percentage, the area beside it. No satellite picture.
 - **Story bar** (a lake's story): the Observatory mark (home; on a phone Home is in the menu), **← All lakes** (or
