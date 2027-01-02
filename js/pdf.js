@@ -50,8 +50,7 @@ function rows(g, list, x, y, width) {
 function flow(g, list, x, y, width) {
   const ax = x + 1.4;
   list.forEach(([name, dist, kind], i) => {
-    const c = kind === 'river' ? '#EA580C' : '#3F76B0';
-    if (i && list[i - 1][2] !== 'none') { g.strokeStyle = c; g.fillStyle = c; g.lineWidth = 0.35; g.beginPath(); g.moveTo(ax, y + 0.5); g.lineTo(ax, y + 3.4); g.stroke();
+    if (i && list[i - 1][2] !== 'none') { g.strokeStyle = g.fillStyle = '#3F76B0'; g.lineWidth = 0.35; g.beginPath(); g.moveTo(ax, y + 0.5); g.lineTo(ax, y + 3.4); g.stroke();
       g.beginPath(); g.moveTo(ax - 1, y + 3); g.lineTo(ax + 1, y + 3); g.lineTo(ax, y + 4.7); g.closePath(); g.fill(); }
     g.font = font(kind === 'here' ? 700 : 400, 9.5); g.fillStyle = kind === 'up' || kind === 'none' || kind === 'more' ? TEXT2 : INK; g.textAlign = 'left'; g.fillText(name, x + 4.5, y + 4, width - (dist ? 26 : 5));
     if (dist) { g.textAlign = 'right'; g.fillText(dist, x + width, y + 4); }
